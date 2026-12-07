@@ -10,10 +10,27 @@ class DataAcceptanceTests(unittest.TestCase):
         return function(count, seed)
 
     def test_tc01_seed_and_exact_count(self):
-        first = self.generate(1000, 42)
-        self.assertEqual(len(first), 1000)
-        self.assertEqual(first, self.generate(1000, 42))
+        first = self.generate(2500, 42)
+        self.assertEqual(len(first), 2500)
+        self.assertEqual(first, self.generate(2500, 42))
         self.assertTrue(validate_records(first).valid)
+
+    def test_main_dataset_has_500_students_and_five_courses_each(self):
+        from collections import defaultdict
+        records = self.generate(2500, 42)
+        self.assertEqual(len(records), 2500)
+        self.assertTrue(validate_records(records).valid)
+        students = defaultdict(list)
+        for record in records:
+            students[record.student_id].append(record)
+        self.assertEqual(len(students), 500)
+        self.assertEqual(len({r.nim for r in records}), 500)
+        courses = {r.kode_mk for r in records}
+        self.assertEqual(len(courses), 5)
+        for student_id, rows in students.items():
+            with self.subTest(student_id=student_id):
+                self.assertEqual(len(rows), 5)
+                self.assertEqual({r.kode_mk for r in rows}, courses)
 
     def test_empty_dataset(self):
         self.assertEqual(self.generate(0, 42), [])

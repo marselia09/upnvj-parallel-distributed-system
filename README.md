@@ -1,5 +1,10 @@
 # Student Processing System — DPSDPS
 
+Dataset utama: **500 mahasiswa sintetis × 5 mata kuliah = 2.500 nilai**,
+referensi konteks publik UPNVJ, pengelompokan program studi, SQLite dan tiga
+worker node. Mode sequential, multiprocessing dan distributed. Benchmark
+5.000/10.000/50.000/100.000 nilai bersifat opsional untuk skalabilitas.
+
 Foundation Seli tersedia pada branch `main`.
 Rancangan lengkap: [PLAN](docs/PLAN.md), [arsitektur](docs/ARCHITECTURE.md),
 [kontrak](docs/INTEGRATION.md), [handoff implementasi](docs/IMPLEMENTATION.md).

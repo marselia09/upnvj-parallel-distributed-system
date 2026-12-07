@@ -2,6 +2,17 @@
 
 **Versi:** 1.0 — rancangan untuk persetujuan tim
 
+Revisi kapasitas: dataset utama sintetis dengan referensi konteks publik UPNVJ,
+500 mahasiswa, 5 mata kuliah simulasi dan 2.500 nilai (lima per mahasiswa),
+dikelompokkan menurut program studi, disimpan di SQLite dan diproses oleh tiga
+worker node. Mode: sequential, multiprocessing, distributed. Skala
+5.000/10.000/50.000/100.000 nilai hanya eksperimen opsional, bukan pengganti utama.
+
+Ownership: Seli coordinator application/integrasi/core/config; Gina dataset,
+database/repository/snapshot; Rakha parallel/benchmark; Nisrina TCP coordinator,
+worker/scheduler/replication; Manda dashboard/dokumentasi. Pembagian penulisan
+BAB/subbab mengikuti [PLAN.md](PLAN.md#pembagian-pengembangan-dan-penulisan-laporan).
+
 ## 1. Prinsip desain
 Modular layered architecture dalam satu monorepo. Coordinator–Worker untuk distribusi; Primary–Replica untuk data akademik; shared processing engine untuk memastikan algoritma identik. Dashboard adalah client, bukan tempat implementasi algoritma. Primary memiliki satu writer melalui coordinator/application service; proses lain tidak menulis langsung.
 
@@ -89,6 +100,10 @@ flowchart LR
 Semua nilai seorang mahasiswa harus berada dalam satu partisi. Partisi deterministik berdasarkan daftar student_id terurut, dibagi menurut perkiraan jumlah record. Worker mengembalikan ringkasan per mahasiswa dan statistik parsial berupa sum/count/histogram; reducer menggabungkan sum/count, bukan rata-rata dari rata-rata. Ranking global dihitung setelah agregasi dengan tie-break NIM. Aturan konversi dan schema mengikuti INTEGRATION.md.
 
 Benchmark membandingkan sequential dan multiprocessing dengan snapshot, fungsi, output dan batas pengukuran yang sama. Waktu utama meliputi partisi, startup pool, serialisasi, komputasi dan merge; pembacaan awal dan penulisan hasil dicatat terpisah. Gunakan perf_counter, lima pengulangan, median dan konfigurasi 2/4/8 worker jika perangkat mendukung. Throughput = record / detik; speedup = median sequential / median parallel; efficiency = speedup / jumlah worker × 100%. Distributed timing dilaporkan terpisah karena overhead jaringan dan replikasi.
+
+Jumlah process pool 2/4/8 berbeda dari jumlah worker node distributed yang tetap 3.
+Pada dataset utama 2.500 nilai, overhead dapat membuat multiprocessing lebih lambat;
+hasil tersebut valid dan harus dianalisis, bukan diganti oleh hasil dataset besar.
 
 ## 6. Distributed execution
 ```mermaid

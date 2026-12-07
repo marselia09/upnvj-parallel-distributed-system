@@ -11,6 +11,22 @@ hasil: [testing.md](docs/testing.md). Centang hanya setelah bukti test tersedia.
 4. Manda dapat mulai UI dengan mock client, kemudian memakai client aktual.
 5. Semua pemilik menjalankan gate integrasi sebelum meminta review/merge.
 
+## Acuan dataset dan laporan
+
+Dataset utama wajib: **500 mahasiswa sintetis × 5 mata kuliah simulasi = 2.500
+nilai**, dikelompokkan berdasarkan program studi, SQLite, tiga worker node.
+Referensi konteks memakai data publik UPNVJ; catat URL aktual dan tanggal akses.
+Data sintetis tidak boleh diklaim sebagai identitas/nilai mahasiswa aktual.
+Sequential, multiprocessing dan distributed wajib memakai versi data/aturan sama.
+
+Eksperimen opsional: 1.000/2.000/10.000/20.000 mahasiswa menghasilkan
+5.000/10.000/50.000/100.000 nilai, tetap lima mata kuliah per mahasiswa. Skala
+tambahan tidak menggantikan dataset utama. Multiprocessing lebih lambat pada
+dataset kecil tetap hasil yang sah; analisis overhead startup/serialisasi/merge.
+
+Pembagian laporan lengkap: [PLAN.md](docs/PLAN.md#pembagian-pengembangan-dan-penulisan-laporan).
+BAB II ditulis masing-masing sesuai topiknya dan disatukan Seli.
+
 ## Seli — foundation dan integrator
 
 - [x] DTO di `core/models.py`, rules/config terpusat.
@@ -22,6 +38,8 @@ hasil: [testing.md](docs/testing.md). Centang hanya setelah bukti test tersedia.
 - [ ] Lengkapi launcher cluster dan benchmark CLI setelah modul provider tersedia.
 - [ ] Uji startup/background queue, concurrency submit dan error propagation.
 - [ ] Jalankan seluruh gate TC01–TC20 bersama pemilik modul.
+- [ ] Tulis BAB I, BAB III kebutuhan/arsitektur/integrasi, 4.1, 5.2 dan BAB VI;
+  satukan BAB II, hasil validasi Gina serta pengujian akhir semua anggota.
 
 Gate awal: `python -m unittest tests.test_integration tests.test_processing -v`.
 Selesai integrasi jika hasil final atomik, snapshot version tetap, dan engine gagal
@@ -33,13 +51,18 @@ FinalResult; sepakati adapter sebelum menambah mode tersebut.
 - [ ] Isi `data_management/schema.sql` sesuai schema kontrak; aktifkan FK/WAL/busy_timeout.
 - [ ] `generator.generate_dataset(record_count, seed) -> list[GradeRecord]`.
   Seed sama menghasilkan isi sama; jumlah tepat; pasangan mahasiswa/matkul unik.
+  Pada input 2500: tepat 500 mahasiswa, 5 mata kuliah, lima nilai per mahasiswa.
 - [ ] Implementasikan repository `load_records(version, student_ids=None)` dari snapshot.
 - [ ] CRUD melalui single writer; gunakan validator sebelum transaksi; rollback seluruh batch.
-- [ ] `seed.py`: katalog reproducible; cukup pasangan untuk 1K/10K/100K record.
+- [ ] `seed.py`: katalog lima mata kuliah dan program studi reproducible; dataset
+  utama 500 mahasiswa/2.500 nilai, skala tambahan hanya opsional.
 - [ ] `publish_snapshot(seed) -> DatasetManifest`: academic-only snapshot immutable,
   manifest versi, checksum, byte_size/count; register versi setelah publish sukses.
 - [ ] Tambahkan tests SQL duplicate NIM/pair, invalid FK, SKS dan score (TC02–03).
 - [ ] Tambahkan test snapshot: primary diperbarui tetapi snapshot lama tetap sama (TC19).
+- [ ] Validasi kelengkapan dataset utama di data service sebelum publish; jangan
+  membatasi validator core generik sehingga fixture kecil menjadi invalid.
+- [ ] Tulis 3.3, 3.10, 4.2 dan hasil pengujian validasi data untuk diintegrasikan ke 5.2.
 
 Gate otomatis awal: `python -m unittest tests.test_data -v`.
 Gate lanjutan/manual terperinci: `docs/testing.md` baris TC02–03/10/19.
@@ -53,13 +76,16 @@ Jangan memakai primary live untuk pemrosesan job.
   `partition_students`, shared processor dan reducer.
 - [ ] Tangani empty input, workers positif, dan exception worker secara jelas.
 - [ ] `parallel_service.py`: load versi immutable dan adapter engine coordinator.
-- [ ] `benchmark.py`: 5 repeat sequential/pool 2/4/8, raw elapsed/read/write time.
+- [ ] `benchmark.py`: dataset utama 2.500 nilai, 5 repeat sequential/pool 2/4/8,
+  raw elapsed/read/write time; jumlah process pool bukan jumlah node distributed.
 - [ ] `metrics.py`: median, throughput, speedup, efficiency (%), environment.
 - [ ] Ukur partition/startup/serialisasi/merge secara setara; jangan mengarang speedup.
 - [ ] Tambahkan tests perhitungan metrik dengan raw timing buatan dan zero duration.
+- [ ] Tulis 4.3 dan 5.3 berdasarkan raw benchmark aktual; jelaskan overhead.
 
 Gate otomatis: `python -m unittest tests.test_parallel -v`.
-Gate TC06: simpan CSV raw aktual 1K/10K/100K dan analisis overhead.
+Gate TC06: simpan CSV raw aktual 2.500 nilai wajib dan analisis overhead;
+5.000/10.000/50.000/100.000 nilai opsional untuk skalabilitas.
 
 ## Nisrina — TCP, scheduler, worker, replication
 
@@ -78,6 +104,7 @@ Gate TC06: simpan CSV raw aktual 1K/10K/100K dan analisis overhead.
 - [ ] Integrasikan `distributed_service.py` sebagai adapter FinalResult.
 - [ ] Implementasikan executable module coordinator/worker dengan main guard.
 - [ ] Tambahkan tests real coordinator+3 workers dan skenario failure pada matrix.
+- [ ] Tulis 4.4 dan 5.4: sinkronisasi, konsistensi dan analisis sistem terdistribusi.
 
 Gate framing: `python -m unittest tests.test_socket -v`.
 Gate cluster: TC07–14/18–20 di `docs/testing.md`; framing lulus saja belum berarti
@@ -93,6 +120,7 @@ distributed/replication selesai.
 - [ ] Uji dengan mock client: satu klik + 3 rerun tetap tepat satu SUBMIT_JOB.
 - [ ] Uji error/empty result/timeout agar UI tetap dapat dipakai.
 - [ ] Fresh setup perangkat lain; screenshot/video aktual dan user guide.
+- [ ] Tulis 4.5, 4.6, 5.5, lampiran; demo utama tetap 500 mahasiswa/2.500 nilai.
 
 Gate UI: TC15–16 dan checklist browser di `docs/testing.md`.
 Tambahkan automated UI tests setelah struktur halaman/client disepakati.
