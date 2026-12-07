@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+storage/*
+!storage/.gitkeep
+!storage/replicas/
+!storage/snapshots/
+!storage/logs/
+storage/*/*
+!storage/*/.gitkeep
+.DS_Store

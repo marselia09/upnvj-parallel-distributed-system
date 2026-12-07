@@ -1,0 +1,3 @@
+# Foundation verification; runtime currently uses Python standard library.
+pytest==8.3.5
+# Module owners add/pin Faker, Pydantic, Streamlit, Pandas and Plotly after integration.

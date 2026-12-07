@@ -1,0 +1,28 @@
+name: module-acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      module:
+        description: Acceptance gate
+        type: choice
+        options: [data, parallel, socket, all]
+        required: true
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run selected gate
+        env:
+          MODULE: ${{ inputs.module }}
+        run: |
+          case "$MODULE" in
+            data) python -m unittest tests.test_data -v ;;
+            parallel) python -m unittest tests.test_parallel -v ;;
+            socket) python -m unittest tests.test_socket -v ;;
+            all) python -m unittest discover -s tests -v ;;
+            *) exit 1 ;;
+          esac

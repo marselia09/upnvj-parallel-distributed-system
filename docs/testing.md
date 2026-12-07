@@ -1,0 +1,77 @@
+# Panduan gate pengujian anggota
+
+Jalankan dari root repository. Test memakai unittest dan juga dapat dikoleksi pytest.
+Tidak membutuhkan database produksi: foundation memakai temporary directory.
+
+## Command dan interpretasi
+
+| Gate | Command | Kondisi sekarang |
+|---|---|---|
+| Foundation anggota 1 | `python -m unittest tests.test_integration tests.test_processing -v` | Harus lulus |
+| Generator anggota 2 | `python -m unittest tests.test_data -v` | Merah sampai generator dibuat |
+| Engine anggota 3 | `python -m unittest tests.test_parallel -v` | Merah sampai engine dibuat |
+| Framing anggota 4 | `python -m unittest tests.test_socket -v` | Merah sampai protocol dibuat |
+| Semua automated gates | `python -m unittest discover -s tests -v` | Belum lulus karena modul masih scaffold |
+| Alternatif pytest | `python -m pytest -q` | Sama: seluruh gate, termasuk yang belum dibuat |
+
+- `OK`/passed: assertions gate tersebut terpenuhi, bukan seluruh fitur sudah selesai.
+- `FAIL ... TODO member ...`: fungsi kontrak belum tersedia; implementasikan fungsi
+  tersebut, jangan menghapus assertion/skip test agar terlihat hijau.
+- `FAIL` nilai aktual berbeda: bandingkan fixture/kontrak; perbaiki implementasi.
+- `ERROR`: lihat traceback import/runtime/timeout; bukan bukti fitur benar.
+- Test dengan docstring saja bukan pengujian. `test_replication.py` masih slot kerja.
+
+CI wajib menjalankan foundation. Acceptance per modul dijalankan pada workflow
+manual GitHub Actions `module-acceptance` sehingga scaffold tidak terlihat sebagai
+fitur lulus dan foundation dapat tetap direview terpisah.
+
+## Oracle fixture manual
+
+`tests/fixtures.py` berisi tiga record:
+
+| Mahasiswa | Nilai/SKS | Rata-rata | IPK | Lulus |
+|---|---|---|---|---|
+| Ana / 001 | 90/3, 70/2 | 80 | (4×3 + 2×2)/5 = 3.2 | 2 |
+| Budi / 002 | 85/3 | 85 | 4 | 1 |
+
+Ranking student IDs `[2, 1]`; histogram A=2, C=1, B/D/E=0.
+Course A sum=175/count=2; course B sum=70/count=1; program TI sum=245/count=3.
+Statistik mean = sum/count, jangan rata-ratakan mean partisi.
+Float antar-engine toleransi absolut `1e-9`; tidak membulatkan sebelum agregasi.
+
+## Gate integrasi yang WAJIB ditambahkan pemilik modul
+
+Berikut spesifikasi test, **belum automated**. Gunakan temporary storage, port
+dinamis dan timeout terbatas. Tulis assertion hasil, bukan hanya script print.
+
+| TC | Owner / file test | Arrange → Act → assertion wajib |
+|---|---|---|
+| 02 | 2 / test_data | Batch satu valid + satu invalid (-1/101/NaN/SKS0/nama kosong) → insert → exception/validation invalid, count sebelum=sesudah |
+| 03 | 2 / test_data | Insert NIM/pair duplikat atau FK invalid → IntegrityError, transaksi rollback |
+| 06 | 3 / test_parallel | Raw times known → median, speedup=seq/pool, throughput=count/time, efficiency=speedup/workers×100; 5 raw runs/config |
+| 07 | 4 / test_socket | Start coordinator+3 workers → register → tepat 3 node aktif; request IDs ter-echo |
+| 08 | 4+1 / test_integration | Fixture dipartisi 3 mahasiswa atau lebih → distributed → tiap node sehat mendapat task; output setara sequential |
+| 09 | 4 / test_socket | Worker A meminta status langsung ke B → node_id/status/version/checksum B diterima |
+| 10 | 2+4 / test_replication | Publish versi baru → sync 3 workers → seluruh ACK, hash/record_count/manifest cocok |
+| 11 | 4 / test_replication | Ubah satu byte chunk → end transfer → ditolak; replica versi lama/hash tetap valid |
+| 12 | 4 / test_replication | Task meminta versi tidak tersedia → VERSION_MISMATCH; tidak ada processing sebelum sync |
+| 13 | 4 / test_integration | Hentikan worker saat task berjalan → offline terdeteksi ≤ timeout+toleransi; reassign atau FAILED jelas, tidak hang |
+| 14 | 4+1 / test_integration | Kirim task result dua kali dan attempt lama → ACK idempotent/ignore stale, count akhir tidak bertambah |
+| 15 | 5 / test_dashboard (buat) | Mock client + klik submit + 3 rerun → submit call count=1, polling bertambah, job_id tetap |
+| 16 | 5+semua / manual | Fresh clone/venv/setup/demo sesuai README → command berhasil, screenshot/video output aktual |
+| 18 | 4 / test_socket | Kirim frame invalid ke server nyata lalu request valid → error aman dan server masih melayani |
+| 19 | 2+1 / test_integration | Submit job versi 1, ubah primary/publish versi 2 saat job aktif → hasil job tetap fixture versi 1 |
+| 20 | 1+4 / test_integration | Restart coordinator dengan RUNNING job → FAILED/interrupted dan tidak ada hasil parsial |
+
+TC04 dan sebagian TC20 ada di foundation; TC01/05/framing TC18 sudah disiapkan
+sebagai executable gates. Test yang tersedia tidak membuktikan transport sebenarnya
+memakai multiprocessing spawn atau real TCP: reviewer harus memeriksa implementasi
+dan menjalankan gate proses/cluster aktual juga.
+
+## Browser checklist anggota 5
+
+- Submit sekali, refresh/pindah page: job tidak terduplikasi.
+- Saat backend mati: pesan error terlihat, UI tidak hang atau menampilkan sukses palsu.
+- Result kosong dan pagination akhir ditampilkan dengan benar.
+- Versi/mode/job ID di layar cocok response client; statistik bukan hardcoded.
+- Simpan screenshot dan catat command/commit/version/job ID pada laporan test PR.
