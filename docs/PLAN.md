@@ -1,6 +1,6 @@
 # Implementation Plan — DPSDPS
 
-**Versi:** 1.0 — estimasi 4 minggu, dapat disesuaikan jadwal kelompok.
+**Versi:** 1.1 — revisi dataset dan ownership laporan; estimasi 4 minggu.
 
 > Status implementasi Seli: foundation core/config, single writer, application
 > dispatch/persistence, setup CLI dan enam integration tests tersedia. Modul lain
@@ -18,6 +18,50 @@
 | Manda | dashboard, docs | Streamlit, grafik, monitoring, screenshot, laporan, video |
 
 Seli dan Nisrina menyepakati batas coordinator: Seli application dispatch dan persistence, Nisrina transport dan scheduling. Gina dan Seli menyepakati repository. Setiap anggota menulis unit test modul sendiri.
+
+### Pembagian pengembangan dan penulisan laporan
+
+Tabel ini juga digunakan pada halaman kedua laporan kelompok.
+
+| Anggota | Tanggung jawab pengembangan | Bagian laporan |
+|---|---|---|
+| Seli | Koordinator & Integrasi Sistem | BAB I, BAB III (analisis kebutuhan, arsitektur dan integrasi), 4.1, 5.2, pengujian akhir, BAB VI |
+| Gina | Dataset & Database | 3.3 Kebutuhan Data, 3.10 Perancangan Basis Data, 4.2 Implementasi Pengelolaan Data, pengujian validasi data |
+| Rakha | Implementasi Komputasi Paralel | 4.3 Implementasi Komputasi Paralel, 5.3 Hasil Benchmark dan Analisis Kinerja |
+| Nisrina | Implementasi Sistem Terdistribusi | 4.4 Implementasi Sistem Terdistribusi, 5.4 Pengujian Sinkronisasi, Konsistensi dan Analisis Sistem Terdistribusi |
+| Manda | Dashboard & Dokumentasi | 4.5 Implementasi Dashboard, 4.6 Prosedur Simulasi, 5.5 Hasil Dashboard, lampiran, screenshot dan video |
+
+BAB II ditulis masing-masing anggota sesuai topiknya dan disatukan oleh Seli.
+Gina memasok hasil pengujian validasi untuk 5.2; Seli mengintegrasikan hasilnya.
+
+### Dataset dan skenario benchmark
+
+Referensi konteks: data publik UPNVJ; dataset yang diproses adalah **sintetis**,
+bukan data pribadi mahasiswa aktual. Kelompokkan hasil berdasarkan program studi.
+Gunakan SQLite, 3 worker node dan mode sequential/multiprocessing/distributed.
+
+| Skenario | Mahasiswa | Mata kuliah | Record nilai | Status |
+|---|---|---|---|---|
+| Dataset utama | 500 | 5 | 2.500 | Wajib |
+| Benchmark tambahan 1 | 1.000 | 5 | 5.000 | Opsional |
+| Benchmark tambahan 2 | 2.000 | 5 | 10.000 | Opsional |
+| Benchmark tambahan 3 | 10.000 | 5 | 50.000 | Opsional |
+| Benchmark tambahan 4 | 20.000 | 5 | 100.000 | Opsional |
+
+Setiap mahasiswa memiliki lima nilai, satu per mata kuliah. Dataset tambahan hanya
+untuk skalabilitas dan tidak menggantikan dataset utama dalam demo/pengujian.
+
+### Alur integrasi
+
+1. Seli menetapkan DTO, rules, application dispatch dan writer bersama consumer.
+2. Gina menyiapkan 500 mahasiswa/5 mata kuliah/2.500 nilai, validasi, SQLite,
+   snapshot immutable dan adapter repository.
+3. Rakha memakai snapshot dan shared core untuk sequential/multiprocessing,
+   kemudian menyerahkan raw benchmark dan analisis kepada Seli/Manda.
+4. Nisrina mengintegrasikan coordinator transport, 3 worker, sinkronisasi snapshot,
+   version gate dan task results ke application Seli.
+5. Manda memakai client aktual untuk dashboard dan simulasi, mengumpulkan bukti.
+6. Seli menjalankan pengujian akhir bersama semua pemilik dan menyatukan laporan.
 
 ## 2. Roadmap dan acceptance gates
 | Fase | Waktu usulan | Owner | Pekerjaan | Acceptance criteria |
@@ -59,7 +103,8 @@ Tanggal diagram adalah contoh jadwal, bukan deadline resmi. Dashboard dan socket
 
 ### Fase 2 — Data
 - [ ] Buat migration/schema dan repository; aktifkan FK, WAL dan busy_timeout.
-- [ ] Generate 1K/10K/100K record dengan seed; 500K/1M opsional.
+- [ ] Generate dataset utama 500 mahasiswa × 5 mata kuliah = 2.500 nilai dengan seed tetap.
+- [ ] Opsional: eksperimen 5.000/10.000/50.000/100.000 nilai, tetap 5 mata kuliah per mahasiswa.
 - [ ] Validasi tipe, range, duplikasi dan transaksi rollback.
 - [ ] Publish snapshot immutable dengan manifest dan checksum.
 
@@ -86,12 +131,12 @@ Tanggal diagram adalah contoh jadwal, bukan deadline resmi. Dashboard dan socket
 ## 4. Test matrix
 | ID | Skenario | Expected result |
 |---|---|---|
-| TC01 | Generate 1K dua kali seed sama | 1K record, isi akademik sama |
+| TC01 | Generate dataset utama dua kali seed sama | 500 mahasiswa, 5 mata kuliah, 2.500 nilai; lima nilai per mahasiswa, isi akademik sama |
 | TC02 | Nilai -1/101, NaN, SKS 0, nama kosong | Ditolak; tidak ada partial commit |
 | TC03 | NIM duplikat, pasangan nilai duplikat, FK invalid | Constraint menolak |
 | TC04 | Fixture nilai 90 (3 SKS), 70 (2 SKS) | IPK 3.2; rata-rata 80; 2 lulus |
 | TC05 | Sequential vs pool 2/4/8 | Output ekuivalen, toleransi float 1e-9 |
-| TC06 | 1K/10K/100K × 5 pengulangan | Raw times, median dan metrik benar |
+| TC06 | Dataset utama 2.500 nilai × 5 pengulangan; skala tambahan opsional | Raw times, median dan metrik benar; dataset utama tetap dilaporkan |
 | TC07 | Register tiga worker; fragmented TCP frame | Semua terdaftar; pesan utuh |
 | TC08 | Distributed job tiga partisi | Ketiga node menerima task pada kondisi sehat; hasil setara sequential |
 | TC09 | Peer check langsung | Status dan versi peer diterima |
@@ -109,6 +154,10 @@ Tanggal diagram adalah contoh jadwal, bukan deadline resmi. Dashboard dan socket
 
 ## 5. Benchmark procedure
 Gunakan perangkat yang sama, catat CPU/OS/RAM/Python, seed dan versi snapshot. Jalankan konfigurasi sequential dan pool secara bergantian, lima kali masing-masing, tanpa workload lain yang berat. Ukur perf_counter dari sebelum partition/startup hingga merge selesai; read/write terpisah. Jangan mengecualikan startup pool hanya pada salah satu metode. Laporkan median, variasi (min/max atau IQR), throughput record/s, speedup dan efficiency. Distributed diuji terpisah dengan network/replication overhead dicatat. Jika RAM tidak cukup, hentikan stress test dan dokumentasikan batas.
+
+Dataset utama 2.500 nilai wajib diukur. Multiprocessing boleh lebih lambat akibat
+startup process, serialisasi dan merge; laporkan apa adanya. Skala opsional
+5.000/10.000/50.000/100.000 nilai diberi label eksperimen skalabilitas terpisah.
 
 ## 6. Target cara menjalankan (setelah implementasi)
 ```bash
@@ -147,4 +196,4 @@ Urutan demo: generate dataset → validasi → sequential → multiprocessing be
 
 Tim perlu mengesahkan aturan grading, jadwal, perangkat benchmark, jumlah record maksimum, dan apakah demo LAN diwajibkan. Implementasi foundation dicatat di IMPLEMENTATION.md; benchmark aktual belum tersedia.
 
-Referensi internal: [PRELIMINARY_ANALYSIS.md](PRELIMINARY_ANALYSIS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [INTEGRATION.md](INTEGRATION.md).
+Referensi internal: [ARCHITECTURE.md](ARCHITECTURE.md), [INTEGRATION.md](INTEGRATION.md), [TODOS.md](../TODOS.md).

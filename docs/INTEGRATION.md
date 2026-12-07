@@ -2,6 +2,33 @@
 
 **Versi kontrak:** 1.0. Perubahan breaking harus disetujui seluruh pemilik modul sebelum merge.
 
+### Revisi kontrak dataset (acuan utama)
+
+- Dataset utama sintetis: **500 mahasiswa unik, 5 mata kuliah simulasi unik,
+  2.500 record nilai**, setiap mahasiswa memiliki kelima mata kuliah tepat sekali.
+- Konteks/referensi bersumber dari data publik UPNVJ; nama/NIM/nilai merupakan
+  data sintetis. Gina mencatat URL referensi aktual dan tanggal akses dalam laporan.
+- Program studi menjadi key pengelompokan statistik; katalog program studi dan
+  lima mata kuliah ditetapkan Gina dan dicatat agar dapat direproduksi.
+- SQLite; distributed memiliki tepat 3 worker node; mode sequential,
+  multiprocessing, distributed.
+- Benchmark opsional: 1.000/2.000/10.000/20.000 mahasiswa, masing-masing 5 mata
+  kuliah, menghasilkan 5.000/10.000/50.000/100.000 nilai. Labeli sebagai skalabilitas.
+- `generate_dataset(record_count, seed)` tetap kompatibel: skenario utama memakai
+  `record_count=2500`, membangun 500 mahasiswa × katalog 5 mata kuliah. Seed sama
+  menghasilkan konten akademik sama. Input generik untuk unit test boleh lebih kecil;
+  validasi skenario utama dilakukan oleh data service sebelum publish/demo utama.
+- `validate_records` tetap validator record generik (fixture kecil tetap sah).
+  Data service wajib memeriksa jumlah student_id/NIM unik=500, kode_mk unik=5,
+  total=2500, lima kode berbeda per mahasiswa dan konsistensi identitas/referensi.
+  Dataset tidak lengkap ditolak sebagai dataset utama, tanpa partial commit.
+- Hasil utama wajib record_count=2500 dan 500 StudentResult; course_stats punya
+  lima key dan statistik program studi mencakup semua record. Replica count/hash
+  harus cocok snapshot utama, bukan dihitung ulang dari primary yang berubah.
+
+Ownership dan alur handoff mengikuti PLAN.md: Seli application/persistence,
+Gina data/snapshot, Rakha parallel, Nisrina transport/replication, Manda UI/docs.
+
 ## 1. Ownership dan dependency
 | Provider | Consumer | Interface |
 |---|---|---|

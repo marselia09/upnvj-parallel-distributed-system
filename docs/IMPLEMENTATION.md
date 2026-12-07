@@ -2,6 +2,13 @@
 
 ## Keputusan implementasi
 
+- Revisi dataset utama: 500 mahasiswa sintetis, lima mata kuliah dan 2.500 nilai;
+  referensi konteks publik UPNVJ, pengelompokan program studi dan tiga worker node.
+  Kontrak generator tetap berbasis record_count; Gina wajib memenuhi struktur
+  500×5 pada input 2500 dan validasi skenario utama sebelum publish.
+  Core validator tetap generik untuk fixture kecil. Skala besar hanya opsional;
+  pembagian penulisan laporan mengikuti PLAN.md/TODOS.md terbaru.
+
 - Repo tetap memakai nama saat ini; semua package berada langsung di root.
 - `core/application.py` memiliki application dispatch dan persistence. Nisrina
   memiliki transport di `distributed/coordinator.py` dan background executor bounded.

@@ -27,6 +27,13 @@ fitur lulus dan foundation dapat tetap direview terpisah.
 
 ## Oracle fixture manual
 
+Fixture di bawah adalah unit-test kecil, bukan dataset utama demo/benchmark.
+Dataset utama wajib 500 mahasiswa sintetis, 5 mata kuliah, 2.500 nilai. Test
+`test_main_dataset_has_500_students_and_five_courses_each` memeriksa jumlah
+student_id/NIM unik, katalog lima mata kuliah dan kelengkapan per mahasiswa.
+Pengelompokan memakai program studi; validasi semantik tetap melalui core validator.
+Referensi konteks publik UPNVJ tidak berarti data mahasiswa aktual diproses.
+
 `tests/fixtures.py` berisi tiga record:
 
 | Mahasiswa | Nilai/SKS | Rata-rata | IPK | Lulus |
@@ -48,7 +55,7 @@ dinamis dan timeout terbatas. Tulis assertion hasil, bukan hanya script print.
 |---|---|---|
 | 02 | Gina / test_data | Batch satu valid + satu invalid (-1/101/NaN/SKS0/nama kosong) → insert → exception/validation invalid, count sebelum=sesudah |
 | 03 | Gina / test_data | Insert NIM/pair duplikat atau FK invalid → IntegrityError, transaksi rollback |
-| 06 | Rakha / test_parallel | Raw times known → median, speedup=seq/pool, throughput=count/time, efficiency=speedup/workers×100; 5 raw runs/config |
+| 06 | Rakha / test_parallel | Utama 2.500 nilai, 5 raw runs/config; raw times known → median, speedup=seq/pool, throughput=count/time, efficiency=speedup/workers×100 |
 | 07 | Nisrina / test_socket | Start coordinator+3 workers → register → tepat 3 node aktif; request IDs ter-echo |
 | 08 | Nisrina+Seli / test_integration | Fixture dipartisi 3 mahasiswa atau lebih → distributed → tiap node sehat mendapat task; output setara sequential |
 | 09 | Nisrina / test_socket | Worker A meminta status langsung ke B → node_id/status/version/checksum B diterima |
@@ -69,6 +76,10 @@ memakai multiprocessing spawn atau real TCP: reviewer harus memeriksa implementa
 dan menjalankan gate proses/cluster aktual juga.
 
 ## Browser checklist Manda
+
+Demo utama memakai 500 mahasiswa/2.500 nilai dan tiga worker. Eksperimen
+5.000/10.000/50.000/100.000 nilai diberi label opsional; tidak mengganti bukti utama.
+Laporan benchmark harus tetap memuat hasil utama meskipun multiprocessing lambat.
 
 - Submit sekali, refresh/pindah page: job tidak terduplikasi.
 - Saat backend mati: pesan error terlihat, UI tidak hang atau menampilkan sukses palsu.
