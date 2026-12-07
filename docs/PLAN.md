@@ -2,7 +2,7 @@
 
 **Versi:** 1.0 — estimasi 4 minggu, dapat disesuaikan jadwal kelompok.
 
-> Status implementasi anggota 1: foundation core/config, single writer, application
+> Status implementasi Seli: foundation core/config, single writer, application
 > dispatch/persistence, setup CLI dan enam integration tests tersedia. Modul lain
 > telah disiapkan sebagai scaffold. Detail dan batas integrasi ada pada
 > [IMPLEMENTATION.md](IMPLEMENTATION.md). Checklist fase bersama di bawah tetap
@@ -11,25 +11,25 @@
 ## 1. Pembagian tanggung jawab
 | Anggota | Ownership | Deliverable |
 |---|---|---|
-| 1 | Architecture, core, config, coordinator integration, scripts | Kontrak, shared engine/reducer, writer, integration tests |
-| 2 | data_management, schema, repository bersama anggota 1 | Generator, SQLite, validasi, fixture, snapshot akademik |
-| 3 | parallel | Sequential, multiprocessing, benchmark, analisis |
-| 4 | distributed | TCP protocol, coordinator network/scheduler, worker, replication, peer check |
-| 5 | dashboard, docs | Streamlit, grafik, monitoring, screenshot, laporan, video |
+| Seli | Architecture, core, config, coordinator integration, scripts | Kontrak, shared engine/reducer, writer, integration tests |
+| Gina | data_management, schema, repository bersama Seli | Generator, SQLite, validasi, fixture, snapshot akademik |
+| Rakha | parallel | Sequential, multiprocessing, benchmark, analisis |
+| Nisrina | distributed | TCP protocol, coordinator network/scheduler, worker, replication, peer check |
+| Manda | dashboard, docs | Streamlit, grafik, monitoring, screenshot, laporan, video |
 
-Anggota 1 dan 4 menyepakati batas coordinator: anggota 1 application dispatch dan persistence, anggota 4 transport dan scheduling. Anggota 2 dan 1 menyepakati repository. Setiap anggota menulis unit test modul sendiri.
+Seli dan Nisrina menyepakati batas coordinator: Seli application dispatch dan persistence, Nisrina transport dan scheduling. Gina dan Seli menyepakati repository. Setiap anggota menulis unit test modul sendiri.
 
 ## 2. Roadmap dan acceptance gates
 | Fase | Waktu usulan | Owner | Pekerjaan | Acceptance criteria |
 |---|---|---|---|---|
-| 1 Foundation | Minggu 1 awal | 1 + semua | Review dokumen, schema, DTO, rules, fixture, repo | Kontrak disetujui; fixture dan smoke test berjalan |
-| 2 Data | Minggu 1 | 2 | Generator, CRUD, validation, snapshot | TC01–03 lulus; dataset reproducible |
-| 3 Parallel | Minggu 2 | 3 + 1 | Shared processor, sequential, pool, benchmark | TC04–06 lulus; hasil setara |
-| 4 Distributed | Minggu 2 | 4 | TCP framing, register, peer, scheduler | TC07–09 lulus dengan fixture |
-| 5 Replication | Minggu 3 | 4 + 2 | Transfer, checksum, version gate, retry | TC10–14 lulus |
-| 6 Dashboard | Minggu 2–3 | 5 | UI mock dahulu, kemudian client aktual | TC15 lulus; tidak hardcoded |
+| 1 Foundation | Minggu 1 awal | Seli + semua | Review dokumen, schema, DTO, rules, fixture, repo | Kontrak disetujui; fixture dan smoke test berjalan |
+| 2 Data | Minggu 1 | Gina | Generator, CRUD, validation, snapshot | TC01–03 lulus; dataset reproducible |
+| 3 Parallel | Minggu 2 | Rakha + Seli | Shared processor, sequential, pool, benchmark | TC04–06 lulus; hasil setara |
+| 4 Distributed | Minggu 2 | Nisrina | TCP framing, register, peer, scheduler | TC07–09 lulus dengan fixture |
+| 5 Replication | Minggu 3 | Nisrina + Gina | Transfer, checksum, version gate, retry | TC10–14 lulus |
+| 6 Dashboard | Minggu 2–3 | Manda | UI mock dahulu, kemudian client aktual | TC15 lulus; tidak hardcoded |
 | 7 Integration | Minggu 4 awal | Semua | End-to-end, regression, benchmark final | Semua test wajib lulus |
-| 8 Documentation | Minggu 4 akhir | 5 + semua | Laporan, screenshot, video, README | TC16 lulus; fresh setup berhasil |
+| 8 Documentation | Minggu 4 akhir | Manda + semua | Laporan, screenshot, video, README | TC16 lulus; fresh setup berhasil |
 
 ```mermaid
 gantt
@@ -129,7 +129,7 @@ streamlit run dashboard/app.py
 Jalankan setiap command worker pada terminal berbeda. Dashboard localhost:8501; generate data melalui UI/CLI setelah coordinator aktif. Target helper: `python -m scripts.run_cluster` untuk startup otomatis dan `python -m scripts.run_benchmark` untuk benchmark melalui client. `python -m pytest -q` untuk pengujian. Command merupakan target antarmuka, belum tersedia sebelum coding.
 
 ## 7. Git workflow dan definition of done
-Branch feature/architecture, feature/data, feature/parallel, feature/distributed, feature/dashboard. PR kecil, review minimal satu anggota, perubahan kontrak direview anggota 1 dan consumer terkait. Merge hanya setelah test lulus. Jangan commit database runtime atau virtualenv.
+Branch feature/architecture, feature/data, feature/parallel, feature/distributed, feature/dashboard. PR kecil, review minimal satu anggota, perubahan kontrak direview Seli dan consumer terkait. Merge hanya setelah test lulus. Jangan commit database runtime atau virtualenv.
 
 Done jika: kode terintegrasi, test wajib lulus, tidak ada data hardcoded pada dashboard, hasil tiga mode setara, benchmark aktual tersimpan, error/failure scenario didemonstrasikan, fresh setup berhasil, dokumentasi dan video lengkap. Tidak mensyaratkan speedup >1 karena hasil eksperimen dapat menunjukkan overhead.
 
@@ -139,11 +139,11 @@ Urutan demo: generate dataset → validasi → sequential → multiprocessing be
 ## 9. Risiko dan keputusan terbuka
 | Risiko | Mitigasi / owner |
 |---|---|
-| Perbedaan kontrak | Fixture dan review awal / 1 |
-| SQLite locking | Single writer dan transaksi singkat / 1–2 |
-| Overhead CPU/RAM | Batasi worker dan ukuran dataset / 3 |
-| Transfer besar / node offline | Chunk, timeout, retry / 4 |
-| UI rerun / status stale | Job ID dan polling / 5 |
+| Perbedaan kontrak | Fixture dan review awal / Seli |
+| SQLite locking | Single writer dan transaksi singkat / Seli–Gina |
+| Overhead CPU/RAM | Batasi worker dan ukuran dataset / Rakha |
+| Transfer besar / node offline | Chunk, timeout, retry / Nisrina |
+| UI rerun / status stale | Job ID dan polling / Manda |
 
 Tim perlu mengesahkan aturan grading, jadwal, perangkat benchmark, jumlah record maksimum, dan apakah demo LAN diwajibkan. Implementasi foundation dicatat di IMPLEMENTATION.md; benchmark aktual belum tersedia.
 

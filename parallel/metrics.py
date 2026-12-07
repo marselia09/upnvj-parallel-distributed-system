@@ -1,1 +1,1 @@
-"""TODO member 3: medians, throughput, speedup, efficiency and environment."""
+"""TODO Rakha: medians, throughput, speedup, efficiency and environment."""

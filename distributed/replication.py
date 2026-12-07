@@ -1,1 +1,1 @@
-"""TODO member 4: chunked snapshot transfer, checksum, integrity, atomic publish."""
+"""TODO Nisrina: chunked snapshot transfer, checksum, integrity, atomic publish."""

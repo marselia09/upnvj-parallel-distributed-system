@@ -1,6 +1,6 @@
 # Student Processing System — DPSDPS
 
-Foundation anggota 1 tersedia pada branch `feature/architecture`.
+Foundation Seli tersedia pada branch `main`.
 Rancangan lengkap: [PLAN](docs/PLAN.md), [arsitektur](docs/ARCHITECTURE.md),
 [kontrak](docs/INTEGRATION.md), [handoff implementasi](docs/IMPLEMENTATION.md).
 
@@ -30,13 +30,13 @@ Database runtime tidak disimpan di Git.
 
 | Anggota | Modul |
 |---|---|
-| 1 | config, core, application dispatch/persistence, scripts, integration tests |
-| 2 | data_management, academic schema/snapshot dan implementasi repository |
-| 3 | parallel, benchmark dan metrics |
-| 4 | distributed TCP, scheduler, heartbeat, replication |
-| 5 | dashboard dan dokumentasi demo |
+| Seli | config, core, application dispatch/persistence, scripts, integration tests |
+| Gina | data_management, academic schema/snapshot dan implementasi repository |
+| Rakha | parallel, benchmark dan metrics |
+| Nisrina | distributed TCP, scheduler, heartbeat, replication |
+| Manda | dashboard dan dokumentasi demo |
 
-File modul anggota 2–5 adalah scaffold terdokumentasi, bukan implementasi selesai.
+File modul Gina, Rakha, Nisrina, dan Manda adalah scaffold terdokumentasi, bukan implementasi selesai.
 Coordinator application di `core/application.py`; transport nantinya di
 `distributed/coordinator.py`. Jangan menaruh koneksi SQLite di worker atau dashboard.
 Network cluster, benchmark CLI dan UI menunggu implementasi pemilik modul.

@@ -1,4 +1,4 @@
-"""Member 2 executable acceptance gates; missing implementation must fail."""
+"""Gina executable acceptance gates; missing implementation must fail."""
 import unittest
 from data_management import generator
 from core.validators import validate_records
@@ -6,7 +6,7 @@ from core.validators import validate_records
 class DataAcceptanceTests(unittest.TestCase):
     def generate(self, count, seed):
         function = getattr(generator, 'generate_dataset', None)
-        self.assertTrue(callable(function), 'TODO member 2: implement generate_dataset(record_count, seed)')
+        self.assertTrue(callable(function), 'TODO Gina: implement generate_dataset(record_count, seed)')
         return function(count, seed)
 
     def test_tc01_seed_and_exact_count(self):

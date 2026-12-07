@@ -1,2 +1,2 @@
--- TODO member 2: academic schema from docs/INTEGRATION.md section 2.
+-- TODO Gina: academic schema from docs/INTEGRATION.md section 2.
 -- Metadata tables already exist in core/database.py.

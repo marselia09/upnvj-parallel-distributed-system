@@ -17,7 +17,7 @@ class FragmentedSocket:
 class ProtocolAcceptanceTests(unittest.TestCase):
     def function(self, name):
         function = getattr(protocol, name, None)
-        self.assertTrue(callable(function), f'TODO member 4: implement protocol.{name}')
+        self.assertTrue(callable(function), f'TODO Nisrina: implement protocol.{name}')
         return function
 
     def message(self):

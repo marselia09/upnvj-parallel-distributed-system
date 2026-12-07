@@ -5,19 +5,19 @@ hasil: [testing.md](docs/testing.md). Centang hanya setelah bukti test tersedia.
 
 ## Urutan dan dependency
 
-1. Anggota 1 menyediakan core/config (tersedia).
-2. Anggota 2 dan 3 dapat mulai dari fixture; anggota 4 mulai dari framing socket.
-3. Anggota 2 menyelesaikan snapshot → anggota 4 mengintegrasikan replica/scheduler.
-4. Anggota 5 dapat mulai UI dengan mock client, kemudian memakai client aktual.
+1. Seli menyediakan core/config (tersedia).
+2. Gina dan Rakha dapat mulai dari fixture; Nisrina mulai dari framing socket.
+3. Gina menyelesaikan snapshot → Nisrina mengintegrasikan replica/scheduler.
+4. Manda dapat mulai UI dengan mock client, kemudian memakai client aktual.
 5. Semua pemilik menjalankan gate integrasi sebelum meminta review/merge.
 
-## Anggota 1 — foundation dan integrator
+## Seli — foundation dan integrator
 
 - [x] DTO di `core/models.py`, rules/config terpusat.
 - [x] Shared processor/reducer dan partition per mahasiswa.
 - [x] Single writer, metadata schema, application job lifecycle.
 - [x] Setup CLI, fixture integration dan recovery restart tests.
-- [ ] Review schema/repository bersama anggota 2.
+- [ ] Review schema/repository bersama Gina.
 - [ ] Integrasikan adapter multiprocessing/distributed; jangan duplikasi algoritma.
 - [ ] Lengkapi launcher cluster dan benchmark CLI setelah modul provider tersedia.
 - [ ] Uji startup/background queue, concurrency submit dan error propagation.
@@ -28,7 +28,7 @@ Selesai integrasi jika hasil final atomik, snapshot version tetap, dan engine ga
 tidak meninggalkan hasil parsial. Benchmark memakai endpoint terpisah dari engine
 FinalResult; sepakati adapter sebelum menambah mode tersebut.
 
-## Anggota 2 — data, schema, repository
+## Gina — data, schema, repository
 
 - [ ] Isi `data_management/schema.sql` sesuai schema kontrak; aktifkan FK/WAL/busy_timeout.
 - [ ] `generator.generate_dataset(record_count, seed) -> list[GradeRecord]`.
@@ -45,7 +45,7 @@ Gate otomatis awal: `python -m unittest tests.test_data -v`.
 Gate lanjutan/manual terperinci: `docs/testing.md` baris TC02–03/10/19.
 Jangan memakai primary live untuk pemrosesan job.
 
-## Anggota 3 — parallel dan benchmark
+## Rakha — parallel dan benchmark
 
 - [ ] `parallel/sequential.py`: `run_sequential(records, rules) -> FinalResult`.
 - [ ] `parallel/multiprocessing_engine.py`:
@@ -61,7 +61,7 @@ Jangan memakai primary live untuk pemrosesan job.
 Gate otomatis: `python -m unittest tests.test_parallel -v`.
 Gate TC06: simpan CSV raw aktual 1K/10K/100K dan analisis overhead.
 
-## Anggota 4 — TCP, scheduler, worker, replication
+## Nisrina — TCP, scheduler, worker, replication
 
 - [ ] `protocol.py`: `recv_exact(sock, size) -> bytes`, `send_message(sock, message)`,
   `receive_message(sock) -> dict`. Framing 4-byte unsigned big-endian; JSON UTF-8.
@@ -83,7 +83,7 @@ Gate framing: `python -m unittest tests.test_socket -v`.
 Gate cluster: TC07–14/18–20 di `docs/testing.md`; framing lulus saja belum berarti
 distributed/replication selesai.
 
-## Anggota 5 — dashboard dan dokumentasi
+## Manda — dashboard dan dokumentasi
 
 - [ ] `dashboard/app.py`: navigation overview/data/processing/benchmark/nodes/replication/docs.
 - [ ] `pages/`, `components/`, `charts.py`: gunakan response client; tidak membaca DB langsung.

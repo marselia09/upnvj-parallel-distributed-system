@@ -1,4 +1,4 @@
-"""Member 3 acceptance: compare actual engines with manual oracle."""
+"""Rakha acceptance: compare actual engines with manual oracle."""
 import unittest
 from parallel import sequential, multiprocessing_engine
 from tests.fixtures import academic_fixture
@@ -9,7 +9,7 @@ from core.reducer import reduce_results
 class ParallelAcceptanceTests(unittest.TestCase):
     def engine(self, module, name):
         function = getattr(module, name, None)
-        self.assertTrue(callable(function), f'TODO member 3: implement {module.__name__}.{name}')
+        self.assertTrue(callable(function), f'TODO Rakha: implement {module.__name__}.{name}')
         return function
 
     def assert_result(self, actual, expected):

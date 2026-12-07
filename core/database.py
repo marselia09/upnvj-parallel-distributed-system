@@ -1,4 +1,4 @@
-"""Primary metadata schema; academic schema remains owned by member 2."""
+"""Primary metadata schema; academic schema remains owned by Gina."""
 import sqlite3
 
 SCHEMA = """

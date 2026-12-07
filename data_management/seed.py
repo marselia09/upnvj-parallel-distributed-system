@@ -1,1 +1,1 @@
-"""TODO member 2: reproducible academic catalog/fixture seeding."""
+"""TODO Gina: reproducible academic catalog/fixture seeding."""
