@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS replication_logs (
  id INTEGER PRIMARY KEY, node_id TEXT REFERENCES nodes(node_id),
  version INTEGER REFERENCES dataset_versions(version), status TEXT, checksum TEXT,
  created_at TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS job_options (
+ job_id TEXT PRIMARY KEY REFERENCES jobs(job_id), options_json TEXT NOT NULL);
 """
 
 def connect(path):

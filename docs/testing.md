@@ -1,5 +1,29 @@
 # Panduan gate pengujian anggota
 
+## Status integrasi terbaru
+
+Update origin/main `fc303dd` sudah digabungkan dengan integrasi lokal. Client TCP
+baru memiliki request validation, error mapping tanpa prefix ganda, polling deadline
+dan validasi pagination; API tersebut diuji melawan coordinator pada
+tests/test_end_to_end.py dan unit cases tests/test_client.py. Seluruh suite terakhir
+berjumlah 101 tests. Perubahan dari stash tetap dipertahankan.
+
+Seluruh gate implementasi tersedia dan dijalankan dengan `python -m pytest -q`.
+Tabel status scaffold di bawah adalah referensi pembagian gate awal; generator,
+parallel, socket, replication dan integrasi live sekarang telah diimplementasikan.
+Gate tambahan:
+
+```bash
+python -m pytest tests/test_end_to_end.py tests/test_dashboard.py tests/test_scripts.py -q
+```
+
+Mencakup tiga mode pada dataset 2.500, persisted options, benchmark server dan
+distributed terpisah, edit ketika job aktif, startup/shutdown launcher, UI backend
+empat OS process, submit tanpa duplikasi saat rerun dan error koneksi tanpa demo
+fallback. AppTest memulihkan `sys.modules['__main__']` agar tidak mencemari test
+multiprocessing spawn setelahnya. Pengujian browser manual/screenshot/video dan
+fresh setup target Python 3.12 pada perangkat lain tetap menjadi gate release.
+
 Jalankan dari root repository. Test memakai unittest dan juga dapat dikoleksi pytest.
 Tidak membutuhkan database produksi: foundation memakai temporary directory.
 

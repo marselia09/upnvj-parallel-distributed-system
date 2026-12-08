@@ -5,6 +5,7 @@ from parallel.sequential import run_sequential
 from parallel.multiprocessing_engine import run_parallel
 from parallel.benchmark import run_benchmark_records
 from config.settings import load_rules
+import time
 
 
 class ParallelService:
@@ -39,11 +40,15 @@ class ParallelService:
         if len(set(workers)) != len(workers):
             raise ValueError("workers cannot contain duplicates")
 
+        start = time.perf_counter()
         records = self.data_service.load_records(version)
-
-        return run_benchmark_records(
+        read_s = time.perf_counter() - start
+        report = run_benchmark_records(
             records=records,
             rules=self.rules,
             workers=workers,
             repeats=repeats,
         )
+        report.environment.update(snapshot_read_s=read_s,
+            timing_boundary='elapsed_s includes partition/startup/compute/merge; snapshot read and export measured separately')
+        return report

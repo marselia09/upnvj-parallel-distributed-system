@@ -3,6 +3,8 @@
 
 import csv
 import time
+import math
+from dataclasses import asdict
 from pathlib import Path
 
 from config.settings import load_rules
@@ -22,6 +24,19 @@ def _measure(function):
     result = function()
     elapsed = time.perf_counter() - start
     return result, elapsed
+
+def assert_equivalent(actual, expected):
+    """Reject incorrect outputs before treating their timing as a valid experiment."""
+    def compare(left, right):
+        if isinstance(left, dict) and isinstance(right, dict):
+            return left.keys() == right.keys() and all(compare(left[key], right[key]) for key in left)
+        if isinstance(left, list) and isinstance(right, list):
+            return len(left) == len(right) and all(compare(a, b) for a, b in zip(left, right))
+        if isinstance(left, float) or isinstance(right, float):
+            return math.isclose(left, right, rel_tol=1e-12, abs_tol=1e-9)
+        return left == right
+    if not compare(asdict(actual), asdict(expected)):
+        raise ValueError('Benchmark engine output differs from sequential baseline')
 
 
 def run_benchmark_records(
@@ -68,14 +83,20 @@ def run_benchmark_records(
             )
         )
 
-    for mode, worker_count, execute in configurations:
-        for repeat_no in range(1, repeats + 1):
+    baseline = None
+    for repeat_no in range(1, repeats + 1):
+        for mode, worker_count, execute in configurations:
             result, elapsed = _measure(execute)
 
             if result.record_count != len(records):
                 raise RuntimeError(
                     f"Incomplete result for {mode}, workers={worker_count}"
                 )
+
+            if baseline is None:
+                baseline = result
+            else:
+                assert_equivalent(result, baseline)
 
             raw_runs.append({
                 "mode": mode,

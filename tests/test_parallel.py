@@ -7,6 +7,26 @@ from core.grade_processor import process_partition
 from core.reducer import reduce_results
 
 class ParallelAcceptanceTests(unittest.TestCase):
+    def test_worker_exception_propagates(self):
+        from dataclasses import replace
+        run = self.engine(multiprocessing_engine, 'run_parallel')
+        records = academic_fixture()
+        records[0] = replace(records[0], nilai=101)
+        with self.assertRaises(ValueError):
+            run(records, load_rules(), 2)
+
+    def test_benchmark_rejects_wrong_result_even_when_count_matches(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+        from parallel.benchmark import run_benchmark_records
+        records, rules = academic_fixture(), load_rules()
+        correct = reduce_results([process_partition(records, rules)])
+        wrong_students = [replace(correct.student_results[0], gpa=0), *correct.student_results[1:]]
+        wrong = replace(correct, student_results=wrong_students)
+        with patch('parallel.benchmark.run_parallel', return_value=wrong):
+            with self.assertRaises(ValueError):
+                run_benchmark_records(records, rules, [2], repeats=1)
+
     def engine(self, module, name):
         function = getattr(module, name, None)
         self.assertTrue(callable(function), f'TODO Rakha: implement {module.__name__}.{name}')

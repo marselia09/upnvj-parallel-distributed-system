@@ -1,10 +1,14 @@
 
 import streamlit as st
 import pandas as pd
-import numpy as np
 from pathlib import Path
+import sys
 
-from charts import (
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from dashboard.charts import (
     grade_distribution_chart,
     average_by_course_chart,
     average_by_program_chart,
@@ -13,13 +17,17 @@ from charts import (
     benchmark_speedup_chart
 )
 
-from components import (
+from dashboard.components import (
     show_status,
     show_node_status,
     show_error,
     show_empty_state,
     paginate_dataframe
 )
+from config.settings import Settings
+from distributed.client import Client
+from dashboard.backend import snapshot_rows, academic_frames, submit
+from dashboard.views import processing as render_processing, benchmark as render_benchmark_controls, job_monitor
 
 
 # ==================================================
@@ -33,7 +41,6 @@ st.set_page_config(
 )
 
 ROOT = Path(__file__).resolve().parent
-DATA_DIR = ROOT.parent / "data_management"
 
 st.title("Dashboard Pengolahan Nilai Mahasiswa")
 st.caption(
@@ -43,6 +50,39 @@ st.caption(
 
 st.divider()
 
+host = st.sidebar.text_input('Coordinator host', Settings().host)
+port = int(st.sidebar.number_input('Coordinator port', 1, 65535, Settings().port))
+st.sidebar.button('Refresh status')
+endpoint = (host, port)
+if st.session_state.get('backend_endpoint') != endpoint:
+    for key in ('monitor_job', 'last_benchmark_job', 'last_submitted_job', 'dataset_version'):
+        st.session_state.pop(key, None)
+    st.session_state['backend_endpoint'] = endpoint
+client = Client(host, port, timeout=3)
+try:
+    backend_status = client.request('GET_STATUS')
+    grading_rules = backend_status['rules']
+except (OSError, ValueError, KeyError) as error:
+    st.error(f'Backend tidak terhubung atau belum mendukung integrasi terbaru: {error}')
+    st.code('python -m scripts.run_cluster --port 5100 --worker-ports 5101 5102 5103')
+    st.stop()
+
+if st.sidebar.button('Generate dataset utama (500 × 5)'):
+    try:
+        submit(client, 'GENERATE_DATA', {'record_count': 2500, 'seed': 42})
+    except (OSError, ValueError) as error:
+        st.error(str(error))
+versions = [item['version'] for item in backend_status['versions']]
+if not versions:
+    st.info('Belum ada snapshot. Generate dataset, tunggu SUCCEEDED, lalu klik Refresh status.')
+    job_monitor(client)
+    st.stop()
+if st.sidebar.button('Gunakan snapshot terbaru'):
+    st.session_state['dataset_version'] = versions[-1]
+version = st.sidebar.selectbox('Snapshot version', versions, index=len(versions) - 1, key='dataset_version')
+manifest = next(item for item in backend_status['versions'] if item['version'] == version)
+st.caption(f"Sumber: TCP {host}:{port} · snapshot v{version} · rules {backend_status['rules_hash'][:12]}")
+
 
 # ==================================================
 # 2. FUNGSI BANTU
@@ -51,19 +91,7 @@ st.divider()
 def calculate_grade(score):
     if pd.isna(score):
         return "Belum ada"
-    elif score >= 85:
-        return "A"
-    elif score >= 80:
-        return "A-"
-    elif score >= 75:
-        return "B+"
-    elif score >= 70:
-        return "B"
-    elif score >= 65:
-        return "B-"
-    elif score >= 60:
-        return "C"
-    return "D"
+    return next(band[1] for band in grading_rules['bands'] if score >= band[0])
 
 
 def validate_dataframe(df, required_columns, name):
@@ -79,146 +107,15 @@ def validate_dataframe(df, required_columns, name):
 
 
 # ==================================================
-# 3. DATA SIMULASI SEMENTARA
+# 3. DATA AKADEMIK DARI SNAPSHOT BACKEND
 # ==================================================
-
-@st.cache_data
-def create_demo_data():
-
-    rng = np.random.default_rng(42)
-
-    prodi = (
-        ["D3 Sistem Informasi"] * 161
-        + ["S1 Informatika"] * 295
-        + ["S1 Sistem Informasi"] * 32
-        + ["S1 Sains Data"] * 12
-    )
-
-    students = pd.DataFrame({
-        "student_id": [
-            f"MHS{i:04d}" for i in range(1, 501)
-        ],
-        "program_studi": prodi,
-        "angkatan": rng.choice(
-            [2022, 2023, 2024, 2025],
-            size=500
-        )
-    })
-
-    courses = [
-        "Algoritma dan Pemrograman",
-        "Basis Data",
-        "Sistem Operasi",
-        "Jaringan Komputer",
-        "Komputasi Paralel"
-    ]
-
-    records = []
-
-    for _, student in students.iterrows():
-
-        for course in courses:
-
-            tugas, uts, uas = rng.uniform(50, 100, 3)
-
-            final_score = (
-                0.30 * tugas
-                + 0.30 * uts
-                + 0.40 * uas
-            )
-
-            records.append({
-                "student_id": student["student_id"],
-                "program_studi": student["program_studi"],
-                "mata_kuliah": course,
-                "tugas": round(tugas, 2),
-                "uts": round(uts, 2),
-                "uas": round(uas, 2),
-                "nilai_akhir": round(final_score, 2),
-                "grade": calculate_grade(final_score)
-            })
-
-    return students, pd.DataFrame(records)
-
-
-# ==================================================
-# 4. MEMBACA DATASET
-# ==================================================
-
-students, grades = create_demo_data()
-
-student_file = DATA_DIR / "mahasiswa.csv"
-grade_file = DATA_DIR / "nilai.csv"
-
-data_source = "Data sintetis sementara"
 
 try:
-
-    if student_file.exists():
-        students = pd.read_csv(student_file)
-
-    if grade_file.exists():
-        grades = pd.read_csv(grade_file)
-
-    validate_dataframe(
-        students,
-        ["student_id", "program_studi"],
-        "mahasiswa.csv"
-    )
-
-    validate_dataframe(
-        grades,
-        ["mata_kuliah"],
-        "nilai.csv"
-    )
-
-    if "nilai_akhir" not in grades.columns:
-
-        validate_dataframe(
-            grades,
-            ["tugas", "uts", "uas"],
-            "nilai.csv"
-        )
-
-        grades["nilai_akhir"] = (
-            0.30 * grades["tugas"]
-            + 0.30 * grades["uts"]
-            + 0.40 * grades["uas"]
-        )
-
-    if "program_studi" not in grades.columns:
-
-        if "student_id" in grades.columns:
-            grades = grades.merge(
-                students[["student_id", "program_studi"]],
-                on="student_id",
-                how="left"
-            )
-        else:
-            raise ValueError(
-                "Kolom program_studi atau student_id "
-                "tidak tersedia pada data nilai."
-            )
-
-    if "grade" not in grades.columns:
-        grades["grade"] = grades["nilai_akhir"].apply(
-            calculate_grade
-        )
-
-    if student_file.exists() or grade_file.exists():
-        data_source = "Data eksternal tersedia"
-
-except Exception as error:
-
-    st.error(
-        f"Gagal membaca dataset eksternal: {error}"
-    )
-    st.warning(
-        "Dashboard sementara menggunakan data sintetis."
-    )
-
-    students, grades = create_demo_data()
-    data_source = "Data sintetis sementara"
+    students, grades = academic_frames(snapshot_rows(host, port, version, manifest['sha256']), grading_rules)
+except (OSError, ValueError) as error:
+    st.error(f'Gagal membaca snapshot backend: {error}')
+    st.stop()
+data_source = f'TCP {host}:{port}, snapshot v{version}'
 
 
 # ==================================================
@@ -238,8 +135,10 @@ page = st.sidebar.radio(
         "Data Mahasiswa",
         "Data Nilai",
         "Statistik Akademik",
+        "Processing",
         "Benchmark",
-        "Distributed System"
+        "Distributed System",
+        "Documentation"
     ]
 )
 
@@ -346,6 +245,12 @@ if page == "Overview":
         use_container_width=True
     )
 
+    if st.button('Validasi dataset'):
+        try:
+            st.json(client.request('VALIDATE_DATA', {'version': version}))
+        except (OSError, ValueError) as error:
+            st.error(str(error))
+
 
 # ==================================================
 # 7. DATA MAHASISWA
@@ -369,7 +274,8 @@ elif page == "Data Mahasiswa":
             .str.contains(
                 keyword,
                 case=False,
-                na=False
+                na=False,
+                regex=False
             )
         ]
 
@@ -451,6 +357,17 @@ elif page == "Data Nilai":
             file_name="data_nilai_upnvj.csv",
             mime="text/csv"
         )
+        with st.form('grade_update'):
+            st.caption('Update nilai memakai primary terbaru; snapshot lama tetap tersedia.')
+            student_id = int(st.number_input('Student ID', min_value=1, value=1))
+            code = st.selectbox('Kode mata kuliah', sorted(grades['kode_mk'].unique()))
+            score = st.number_input('Nilai baru', 0.0, 100.0, 75.0)
+            if st.form_submit_button('Update nilai dan publish snapshot'):
+                try:
+                    submit(client, 'DATA_MUTATION', dict(version=version, operation='update_grade', entity='grades',
+                        data=dict(student_id=student_id, kode_mk=code, nilai=score)))
+                except (OSError, ValueError) as error:
+                    st.error(str(error))
 
 
 # ==================================================
@@ -500,22 +417,29 @@ elif page == "Statistik Akademik":
 # 10. BENCHMARK
 # ==================================================
 
+elif page == 'Processing':
+    try:
+        render_processing(client, version)
+    except (OSError, ValueError) as error:
+        st.error(str(error))
+
 elif page == "Benchmark":
 
     import plotly.express as px
 
-    st.header("Analisis Kinerja Komputasi")
+    report = None
+    try:
+        report = render_benchmark_controls(client, version, render=False)
+    except (OSError, ValueError) as error:
+        st.error(str(error))
 
-    benchmark_file = (
-        ROOT.parent
-        / "benchmark_results"
-        / "raw_benchmark.csv"
-    )
-
-    if benchmark_file.exists():
+    if report is not None:
 
         try:
-            benchmark = pd.read_csv(benchmark_file)
+            benchmark = pd.DataFrame(report['raw_runs'])
+            st.caption(f"Snapshot v{report['environment']['dataset_version']} · eksekusi coordinator · rules {report['environment']['rules_hash'][:12]}")
+            with st.expander('Environment dan batas pengukuran'):
+                st.json(report['environment'])
 
             required_columns = {
                 "mode",
@@ -619,7 +543,7 @@ elif page == "Benchmark":
 
             st.caption(
                 "Pengujian menggunakan data sintetis dengan "
-                "5 kali pengulangan pada setiap konfigurasi."
+                f"{benchmark['repeat_no'].nunique()} kali pengulangan pada setiap konfigurasi."
             )
 
             st.divider()
@@ -801,15 +725,11 @@ elif page == "Benchmark":
             st.divider()
             st.subheader("Benchmark Sistem Terdistribusi")
 
-            distributed_file = (
-                ROOT.parent
-                / "benchmark_results"
-                / "raw_distributed_benchmark.csv"
-            )
+            distributed_report = report.get('distributed_report')
 
-            if distributed_file.exists():
+            if distributed_report is not None:
 
-                distributed_data = pd.read_csv(distributed_file)
+                distributed_data = pd.DataFrame(distributed_report['raw_runs'])
 
                 required_distributed = {
                     "mode", "workers", "repeat_no",
@@ -867,8 +787,9 @@ elif page == "Benchmark":
                 )
 
                 st.caption(
-                    "Pengukuran end-to-end melalui TCP Coordinator. "
-                    "Hasil ini dipisahkan dari benchmark lokal."
+                    "Pengukuran end-to-end coordinator, termasuk snapshot read, "
+                    "task TCP dan final persistence; polling client tidak termasuk. "
+                    "Hasil ini dipisahkan dari compute-only multiprocessing."
                 )
 
                 st.subheader("Ringkasan Sequential vs Distributed")
@@ -964,12 +885,12 @@ elif page == "Benchmark":
 
             else:
                 st.warning(
-                    "File raw_distributed_benchmark.csv belum ditemukan."
+                    "Centang benchmark distributed saat menjalankan eksperimen untuk menampilkan hasil jaringan."
                 )
 
 
             show_status(
-                "Data benchmark berhasil dibaca dari hasil pengujian.",
+                "Data benchmark berhasil dibaca dari hasil job coordinator.",
                 "success"
             )
 
@@ -983,7 +904,7 @@ elif page == "Benchmark":
     else:
 
         show_empty_state(
-            "File raw_benchmark.csv belum ditemukan."
+            "Belum ada benchmark backend yang selesai."
         )
 
 
@@ -1012,7 +933,7 @@ elif page == "Distributed System":
 
     try:
         # Menghubungkan dashboard ke Coordinator
-        client = Client(timeout=5)
+        client = Client(host, port, timeout=5)
 
         # Mengambil status aktual dari backend
         status_data = client.request("GET_STATUS")
@@ -1020,6 +941,8 @@ elif page == "Distributed System":
         nodes = status_data.get("nodes", [])
         versions = status_data.get("versions", [])
         replication = status_data.get("replication", [])
+        if st.button('Sinkronkan snapshot ke worker online'):
+            submit(client, 'SYNC_REQUEST', {'version': version})
 
         # ==========================================
         # STATUS COORDINATOR
@@ -1215,6 +1138,15 @@ elif page == "Distributed System":
         st.caption(
             "Sumber informasi: GET_STATUS melalui distributed.client.Client."
         )
+        if nodes:
+            node_ids = [node['node_id'] for node in nodes]
+            source_id = st.selectbox('Worker pengirim', node_ids)
+            target_id = st.selectbox('Worker tujuan', node_ids, index=min(1, len(node_ids) - 1))
+            if st.button('Cek peer langsung'):
+                source = next(node for node in nodes if node['node_id'] == source_id)
+                target = next(node for node in nodes if node['node_id'] == target_id)
+                st.json(Client(source['host'], source['port']).request('CHECK_PEER',
+                        {'host': target['host'], 'port': target['port']}))
 
     except Exception as error:
 
@@ -1235,6 +1167,21 @@ elif page == "Distributed System":
             "worker dan replikasi belum tersedia."
         )
 
+
+elif page == 'Documentation':
+    st.header('Dokumentasi dan Cara Menjalankan')
+    st.markdown('Multiprocessing dipakai untuk pengolahan nilai mahasiswa. Sistem terdistribusi '
+                'menggunakan socket client–server dan replication. Semua halaman membaca snapshot '
+                'dan hasil melalui coordinator TCP; tidak ada fallback dataset demo.')
+    st.code('python -m scripts.run_cluster --port 5100 --worker-ports 5101 5102 5103\n'
+            'DPSDPS_PORT=5100 python -m streamlit run dashboard/app.py\n'
+            'python -m scripts.run_benchmark --port 5100 --remote')
+    st.json(grading_rules)
+
+try:
+    job_monitor(client)
+except (OSError, ValueError) as error:
+    st.error(f'Polling job gagal: {error}')
 
 # ==================================================
 # 12. FOOTER

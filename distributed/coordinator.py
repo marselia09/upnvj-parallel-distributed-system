@@ -3,6 +3,7 @@ import argparse
 import json
 import threading
 import time
+import signal
 from dataclasses import asdict, replace
 from pathlib import Path
 from uuid import uuid4
@@ -20,6 +21,8 @@ from distributed.heartbeat import NodeRegistry
 from distributed.replication import TransferReceiver, transfer_file
 from distributed.scheduler import Scheduler
 from distributed.server import BoundedExecutor, RPCServer
+from parallel.parallel_service import ParallelService
+from parallel.benchmark_service import BenchmarkService
 
 class Coordinator:
     def __init__(self, settings=None):
@@ -38,6 +41,10 @@ class Coordinator:
         # on the execution thread, never by mutating engine registrations per job.
         self.context = threading.local()
         self.app.register_engine('distributed', self._distributed_adapter)
+        self.parallel = ParallelService(self.data, self.app.rules)
+        self.app.register_engine('multiprocessing', self._multiprocessing_adapter)
+        self.benchmarks = BenchmarkService(self.parallel, self.app, self._execute_job,
+                                           self.writer, self.settings.storage)
         self.background = BoundedExecutor(4, 16)
         self.mutation_lock, self.sync_lock = threading.Lock(), threading.Lock()
         self.syncing, self.closed = set(), False
@@ -59,6 +66,10 @@ class Coordinator:
     def _distributed_adapter(self, records, rules, options):
         job_id, version = self.context.job
         return self.distributed.run(records, rules, dict(_job_id=job_id, _version=version))
+
+    def _multiprocessing_adapter(self, records, rules, options):
+        _, version = self.context.job
+        return self.parallel.run_engine(version, 'multiprocessing', options.get('workers', 2))
 
     def _execute_job(self, job_id):
         job = self.app.get_job(job_id)
@@ -119,6 +130,14 @@ class Coordinator:
     def _versions(self):
         return self.writer.submit(lambda db: [dict(row) for row in db.execute(
             'SELECT version,seed,record_count,sha256,created_at FROM dataset_versions ORDER BY version')]).result()
+
+    def _manifest(self, version):
+        if type(version) is not int or version < 1:
+            raise ValueError('version must be a positive integer')
+        manifest = next((item for item in self._versions() if item['version'] == version), None)
+        if manifest is None:
+            raise ValueError(f'Dataset version {version} does not exist')
+        return manifest
 
     def sync_node(self, node_id, version):
         node = self.registry.get(node_id)
@@ -194,12 +213,16 @@ class Coordinator:
         if kind == 'GET_STATUS':
             logs = self.writer.submit(lambda db: [dict(row) for row in db.execute(
                 'SELECT * FROM replication_logs ORDER BY id DESC LIMIT 100')]).result()
-            return dict(nodes=self.registry.all(), versions=self._versions(), replication=logs)
+            return dict(nodes=self.registry.all(), versions=self._versions(), replication=logs,
+                        rules=asdict(self.app.rules), rules_hash=self.app.rules.rules_hash,
+                        modes=['sequential', 'multiprocessing', 'distributed'])
         if kind == 'GENERATE_DATA':
             return self._operation('generate', lambda: self._generate(payload.get('record_count', 2500), payload.get('seed', 42)))
         if kind == 'SYNC_REQUEST':
+            self._manifest(payload['version'])
             return self._operation('sync', lambda: self._sync(payload['version'], payload.get('node_ids')), payload['version'])
         if kind == 'SUBMIT_JOB':
+            self._manifest(payload['version'])
             # Reserve queue before submit; deferred callable receives the committed job ID.
             gate, state = threading.Event(), {}
             def execute():
@@ -217,12 +240,25 @@ class Coordinator:
             row = self.writer.submit(lambda db: db.execute(
                 'SELECT * FROM service_jobs WHERE job_id=?', (job_id,)).fetchone()).result()
             if row is not None:
-                return dict(job_id=job_id, status=row['status'], version=row['version'], error=row['error'],
+                return dict(job_id=job_id, mode=row['mode'], kind='operation',
+                            status=row['status'], version=row['version'], error=row['error'],
                             progress=float(row['status'] == 'SUCCEEDED'), result_available=row['status'] == 'SUCCEEDED',
                             result=json.loads(row['result_json']) if row['result_json'] else None)
             result = asdict(self.app.get_job(job_id))
+            result['mode'] = self.writer.submit(lambda db: db.execute(
+                'SELECT mode FROM jobs WHERE job_id=?', (job_id,)).fetchone()[0]).result()
+            result['kind'], result['options'] = 'processing', self.app.get_options(job_id)
             result['tasks'] = self.scheduler.task_status(job_id)
             return result
+        if kind == 'GET_JOBS':
+            offset, limit = pagination(payload.get('offset', 0), payload.get('limit', 100))
+            def history(db):
+                total = db.execute('SELECT (SELECT COUNT(*) FROM jobs)+(SELECT COUNT(*) FROM service_jobs)').fetchone()[0]
+                rows = db.execute("SELECT job_id,mode,version,status,created_at,finished_at,error,'processing' AS kind FROM jobs "
+                    "UNION ALL SELECT job_id,mode,version,status,created_at,finished_at,error,'operation' AS kind FROM service_jobs "
+                    'ORDER BY created_at DESC LIMIT ? OFFSET ?', (limit, offset)).fetchall()
+                return dict(rows=[dict(row) for row in rows], total=total)
+            return self.writer.submit(history).result()
         if kind == 'GET_RESULTS':
             return self.app.get_results(payload['job_id'], *pagination(payload.get('offset', 0), payload.get('limit', 100)))
         if kind == 'DATA_QUERY':
@@ -240,10 +276,26 @@ class Coordinator:
                 raise ValueError('Supported mutation: update_grade on grades')
             def mutate():
                 with self.mutation_lock:
+                    if 'version' in payload and payload['version'] != self._versions()[-1]['version']:
+                        raise ValueError('VERSION_MISMATCH: edit the latest snapshot version')
                     values = payload['data']
                     self.data.update_grade(values['student_id'], values['kode_mk'], values['nilai'])
                     return asdict(self.data.publish_snapshot())
             return self._operation('mutation', mutate)
+        if kind == 'RUN_BENCHMARK':
+            manifest = self._manifest(payload['version'])
+            workers, repeats = payload.get('workers', [2, 4, 8]), payload.get('repeats', 5)
+            include_distributed = payload.get('include_distributed', False)
+            if (not isinstance(workers, list) or not 1 <= len(workers) <= 8 or
+                    any(type(count) is not int or not 1 <= count <= 64 for count in workers) or
+                    len(set(workers)) != len(workers)):
+                raise ValueError('workers must be 1..8 distinct integer pool sizes, each 1..64')
+            if type(repeats) is not int or not 1 <= repeats <= 20:
+                raise ValueError('repeats must be an integer 1..20')
+            if type(include_distributed) is not bool:
+                raise ValueError('include_distributed must be boolean')
+            return self._operation('benchmark', lambda: self.benchmarks.run(
+                manifest, workers, repeats, include_distributed), manifest['version'])
         if kind in ('TASK_RESULT', 'TASK_ERROR'):
             return self.scheduler.accept(payload, kind == 'TASK_ERROR')
         if kind == 'TRANSFER_BEGIN':
@@ -257,6 +309,8 @@ class Coordinator:
         raise ValueError(f'Unknown coordinator request {kind}')
 
 def main():
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     parser = argparse.ArgumentParser(description='Academic processing coordinator')
     parser.add_argument('--host', default=Settings().host)
     parser.add_argument('--port', type=int, default=Settings().port)

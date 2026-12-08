@@ -59,21 +59,21 @@ Dokumentasi implementasi dan pengujian: [bagian 4.4/5.4](docs/DISTRIBUTED_REPORT
 
 ## Status implementasi
 
-Status working tree setelah implementasi bagian Nisrina (belum otomatis berarti
+Status working tree setelah integrasi seluruh service (belum otomatis berarti
 perubahan telah di-commit/push):
 
 | Pemilik | Tersedia | Pekerjaan lanjutan |
 |---|---|---|
-| Seli | Shared core, single writer, metadata, job lifecycle dan foundation tests | Integrasi akhir semua mode/UI, launcher dan fresh setup |
-| Gina | Generator 500×5, SQLite, pengelolaan data, validasi, snapshot immutable dan versioned reads; dipakai coordinator TCP | Perbaikan temuan review R1–R3 dan bukti laporan |
-| Rakha | Sequential, multiprocessing spawn, metrics, benchmark dan raw CSV | `parallel_service.py`, adapter coordinator, metadata eksperimen dan analisis |
+| Seli | Core, writer, persisted job options, tiga engine, launcher + dashboard dan benchmark remote CLI | Fresh setup target 3.12, laporan dan bukti demo |
+| Gina | Generator 500×5, SQLite, snapshot, repository dan perbaikan R1–R3 dengan regression tests | Bukti laporan dan validasi lintas perangkat |
+| Rakha | ParallelService terhubung, benchmark server, raw timing/metadata dan pengukuran distributed terpisah | Analisis hasil eksperimen dan skala opsional |
 | Nisrina | Protocol/client, coordinator TCP, bounded executor, worker, scheduler, heartbeat, replication dan distributed adapter | Bukti demo/screenshot bersama tim; pengujian LAN bila diperlukan |
-| Manda | Dashboard demo, grafik, filter, pagination dan ekspor CSV | Integrasi client/backend, grading rules bersama dan sumber benchmark aktual |
+| Manda | app.py/grafik dipertahankan; data TCP, rules A–E, submit/poll job, benchmark aktual dan monitoring node | Screenshot/video dan laporan akhir |
 
-Dashboard saat ini memakai dataset demo atau CSV, belum response coordinator.
-Konversi grade dashboard belum sama dengan rules core A–E dan harus diselaraskan.
-Raw benchmark tersedia di `benchmark_results/raw_benchmark.csv`; dashboard masih
-mengharapkan `dashboard/benchmark.csv` dengan format kolom berbeda.
+Dashboard memakai snapshot dan hasil job coordinator melalui TCP, tanpa fallback
+data demo/CSV. Alamat backend dapat diatur di sidebar; rules A–E berasal dari
+GET_STATUS. Hasil eksperimen server tersimpan di `storage/benchmarks/<experiment_id>/`
+dan ditampilkan/dapat diunduh melalui UI. CSV eksperimen lama tetap dipertahankan.
 
 ## Yang perlu disiapkan
 
@@ -84,8 +84,8 @@ mengharapkan `dashboard/benchmark.csv` dengan format kolom berbeda.
 | Virtual environment | `.venv`; aktifkan pada setiap terminal |
 | Database | SQLite bawaan Python, tanpa server MySQL/PostgreSQL atau konfigurasi password |
 | Storage | Folder lokal yang dapat ditulis untuk primary, snapshot dan replica; dibuat otomatis |
-| Port | 127.0.0.1:5000 coordinator dan 5001–5003 worker; 8501 untuk dashboard demo opsional |
-| Terminal | Empat untuk coordinator/worker, satu untuk command client |
+| Port | Default 5000–5003; contoh terintegrasi memakai 5100–5103 agar tidak bentrok AirPlay macOS; UI 8501 |
+| Terminal | Satu launcher cukup; terminal tambahan untuk CLI opsional |
 | Dataset | Dibuat melalui GENERATE_DATA: 500 mahasiswa sintetis, lima mata kuliah, 2.500 nilai |
 
 Database runtime dan `.venv` tidak disimpan di GitHub. Fresh clone tidak membawa
@@ -94,10 +94,57 @@ dataset siap pakai. Storage default `storage/` relatif terhadap root repo;
 
 ## How to run — backend sequential dan distributed
 
-Alur yang sudah berjalan saat ini adalah **terminal/client TCP**. Dashboard belum
-menjadi pengendali backend; gunakan urutan berikut untuk demo backend lengkap.
+Dashboard dan terminal/client TCP sudah mengakses backend yang sama. Jalankan
+setup lalu launcher berikut untuk membuka aplikasi terpadu.
 
-### 1. Setup environment dan database metadata (sekali)
+```bash
+source .venv/bin/activate
+python -m scripts.setup
+python -m scripts.run_cluster --port 5100 --worker-ports 5101 5102 5103 --dashboard
+```
+
+Buka **http://127.0.0.1:8501**. Launcher mengatur alamat backend dashboard otomatis.
+Pilih snapshot di sidebar, lalu gunakan menu Processing, Benchmark atau Distributed
+System. Monitor job melakukan polling setiap dua detik; rerun tidak submit ulang.
+Jika snapshot baru dipublish, klik **Gunakan snapshot terbaru** untuk berpindah versi.
+
+### Pilihan cepat — satu launcher untuk empat proses
+
+Setelah setup environment pada langkah 1, jalankan:
+
+```bash
+# Pemakaian pertama: buat/ganti dataset utama dan sync ke tiga worker
+python -m scripts.run_cluster --generate
+```
+
+Tunggu `Cluster ready`. Coordinator dan tiga worker dijalankan otomatis; tidak
+perlu menjalankan langkah manual 2–5 sekaligus. Gunakan terminal lain untuk
+client processing atau benchmark. Hentikan dengan Ctrl+C pada terminal launcher;
+launcher menghentikan hanya proses yang dimulainya, termasuk saat startup gagal.
+Port yang sudah dipakai proses lain ditolak, bukan diambil alih.
+
+Untuk mempertahankan dataset/snapshot existing:
+
+```bash
+python -m scripts.run_cluster
+```
+
+Tanpa `--generate`, launcher tidak membuat atau mengganti dataset. Jika snapshot
+sudah ada, versi terbaru disinkronkan; jika belum ada, cluster hidup tanpa dataset
+dan menampilkan petunjuk GENERATE_DATA. `--generate` sengaja bersifat eksplisit
+karena mengganti data akademik primary dan mempublish versi baru.
+
+Port worker default mengikuti `config/nodes.json`; override bila diperlukan:
+
+```bash
+python -m scripts.run_cluster --port 5100 --worker-ports 5101 5102 5103 --storage storage/demo --generate
+```
+
+Client kemudian memakai `Client(port=5100)`, dan benchmark memakai `--port 5100`.
+Pilihan lengkap: `python -m scripts.run_cluster --help`.
+Langkah berikut tetap tersedia untuk menjalankan setiap proses secara manual.
+
+### 1. Setup environment dan database (sekali)
 
 macOS/Linux:
 
@@ -118,10 +165,11 @@ python -m pip install -r requirements.txt
 python -m scripts.setup
 ```
 
-`scripts.setup` yang tersedia sekarang hanya membuat folder storage dan database
-metadata. Tabel akademik dibuat ketika coordinator menginisialisasi DataService;
-dataset beserta snapshot dibuat pada langkah 4. Bila `python` tidak ditemukan di
-macOS, gunakan `python3` atau aktifkan `.venv` terlebih dahulu.
+`scripts.setup` membuat schema akademik/metadata dan dataset 500×5 jika primary
+kosong. Data existing tidak ditimpa; snapshot terbaru diverifikasi atau versi baru
+dipublish jika primary valid berubah. Setup dijalankan sebelum cluster, satu
+coordinator per storage. Langkah generate manual dapat dilewati jika snapshot sudah
+tersedia. Bila `python` tidak ditemukan di macOS, gunakan `python3` atau aktifkan `.venv`.
 
 ### 2. Terminal 1 — coordinator
 
@@ -232,7 +280,7 @@ berstatus FAILED dengan alasan jelas. Jalankan command worker semula untuk recon
 
 Untuk menghentikan demo, Ctrl+C worker satu per satu, kemudian coordinator.
 
-## Menjalankan multiprocessing dan benchmark yang tersedia
+## Menjalankan multiprocessing dan benchmark CLI
 
 Engine multiprocessing sudah tersedia sebagai library dan diuji pool 2/4/8:
 
@@ -240,25 +288,72 @@ Engine multiprocessing sudah tersedia sebagai library dan diuji pool 2/4/8:
 python -m unittest tests.test_parallel tests.test_metrics -v
 ```
 
-Engine ini **belum didaftarkan pada coordinator TCP** karena adapter
-`parallel/parallel_service.py` masih TODO. Jangan memakai SUBMIT_JOB dengan
-mode multiprocessing/benchmark atau `scripts.run_benchmark` sebagai command final.
-Rakha/Seli perlu menyelesaikan adapter dan benchmark CLI untuk menghubungkannya.
-CSV hasil benchmark yang sudah ada: `benchmark_results/raw_benchmark.csv`.
-
-## Menjalankan dashboard demo (opsional, terpisah dari backend)
-
-Dependensi dashboard belum dipin di requirements; pasang pada virtualenv:
+Ketiga mode SUBMIT_JOB tersedia. Multiprocessing memakai options `{'workers':2}`;
+options tersimpan bersama job. Benchmark dapat dijalankan di server melalui UI
+atau CLI:
 
 ```bash
-python -m pip install streamlit pandas numpy plotly
-python -m streamlit run dashboard/app.py
+# Benchmark background pada coordinator 5100
+python -m scripts.run_benchmark --port 5100 --remote
+
+# Tambahkan sequential vs distributed, dilaporkan dengan timing boundary terpisah
+python -m scripts.run_benchmark --port 5100 --remote --include-distributed
+
+# Alternatif eksplisit: fetch TCP lalu benchmark lokal pada CLI (tanpa --remote)
+python -m scripts.run_benchmark --port 5100
+
+# Snapshot/configuration/output tertentu; default lima pengulangan
+python -m scripts.run_benchmark --port 5100 --remote --version 1 --workers 2 4 8 --repeats 5 --output benchmark_results/experiment_01.csv
 ```
 
-Buka `http://localhost:8501`. Dashboard yang ada masih memakai data demo/CSV;
-menjalankannya tidak otomatis menjalankan processing/sync pada coordinator.
-Integrasi TCP, rules A–E dan format benchmark perlu diselesaikan Manda bersama
-provider service. Tidak ada klaim dashboard sudah lolos pengujian end-to-end.
+Versi default adalah snapshot terbaru pada awal fetch; ganti `--version 1` dengan
+versi aktual bila memakai contoh kedua. Tidak ada generate implisit jika dataset
+kosong. Pada mode lokal (tanpa --remote), proses benchmark:
+
+1. GET_STATUS memilih manifest, DATA_QUERY mengambil snapshot versi tetap melalui
+   pagination TCP. CLI tidak membuka primary SQLite secara langsung.
+2. Sequential dan multiprocessing dijalankan **lokal pada proses/mesin CLI**,
+   memakai `run_benchmark_records` milik Rakha dan rules dari config repo yang sama.
+   Ini bukan remote benchmark job coordinator atau benchmark distributed.
+3. CSV raw dan JSON report disimpan; output default memakai timestamp unik di
+   `benchmark_results/`. Jika CSV/JSON tujuan sudah ada, pilih nama lain.
+4. Report mencatat median, speedup, throughput, efficiency, environment,
+   dataset version/seed/checksum, rules_hash dan lokasi eksekusi.
+
+`elapsed_s` mengukur engine (termasuk startup pool/partition/merge). Single TCP
+fetch dan ekspor CSV diukur terpisah pada environment JSON. Kolom read_s/write_s
+per-run tetap nol karena setiap run memakai record yang sudah ada di memori.
+Run sequential/pool dilakukan bergantian per repeat dan hasil divalidasi terhadap
+baseline sebelum timing dianggap valid. Pada --remote, endpoint RUN_BENCHMARK
+mengembalikan job ID dan CLI polling GET_JOB; hasil CSV/JSON diunduh setelah SUCCEEDED.
+Snapshot read/export diukur terpisah dalam metadata. Tambahan distributed mengukur
+submit coordinator hingga persistence final, termasuk TCP worker; polling client
+tidak termasuk. Raw distributed disimpan terpisah agar tidak mencampur batas ukur.
+
+Tidak perlu tiga worker untuk benchmark lokal ini; cukup coordinator yang
+memiliki snapshot. CSV hasil benchmark terdahulu tetap tersedia pada
+`benchmark_results/raw_benchmark.csv`. Pilihan lengkap:
+`python -m scripts.run_benchmark --help`.
+
+## Menjalankan dashboard live secara terpisah
+
+Dependensi sudah dipin dalam requirements. Jika tidak memakai flag --dashboard:
+
+```bash
+python -m pip install -r requirements.txt
+DPSDPS_PORT=5100 python -m streamlit run dashboard/app.py
+```
+
+Buka `http://localhost:8501`. Pada Windows atur `$env:DPSDPS_PORT="5100"` sebelum
+command Streamlit, atau ubah Coordinator port pada sidebar. Tidak perlu PYTHONPATH.
+app.py dan grafik asli disesuaikan di tempat; backend adapters di dashboard/backend.py,
+kontrol job di dashboard/views.py. Semua data dan benchmark berasal dari response TCP.
+
+Alur UI: pilih snapshot → validasi/generate jika perlu → Processing (sequential,
+multiprocessing, distributed) → lihat hasil/ranking pada Monitor job → Benchmark
+→ Distributed System untuk sync/status/peer. Data Nilai memiliki form update nilai
+yang mempublish snapshot baru; snapshot lama tidak berubah. Saat backend mati,
+UI menampilkan error koneksi, bukan angka demo.
 
 ## Pengujian dan troubleshooting
 
@@ -270,11 +365,17 @@ python -m pytest -q
 
 # Gate Nisrina: protocol, transfer, cluster dan empat OS process
 python -m unittest tests.test_socket tests.test_replication tests.test_cluster tests.test_cluster_processes -v
+
+# Gate scripts Seli: launcher, benchmark TCP dan cleanup proses
+python -m unittest tests.test_scripts -v
 ```
 
-Pemeriksaan terakhir: **59 tests lulus** pada Python 3.14; termasuk coordinator +
+Pemeriksaan terakhir: **101 tests lulus** pada Python 3.14 setelah merge origin/main
+`fc303dd`; termasuk validasi client, coordinator +
 tiga worker sebagai OS process, corrupted transfer, timeout/reassignment,
-dedup/stale attempt, peer, reconnect dan restart. Test memakai temporary database
+dedup/stale attempt, peer, reconnect, restart, seluruh engine, benchmark remote,
+regression repository dan interaksi UI Streamlit AppTest melawan empat OS process.
+Test memakai temporary database
 dan port dinamis; tidak memerlukan cluster manual yang sedang hidup.
 
 | Masalah | Yang diperiksa |
@@ -285,28 +386,29 @@ dan port dinamis; tidak memerlukan cluster manual yang sedang hidup.
 | `Address already in use` | Hentikan proses lama atau pilih port lain; jangan menjalankan dua coordinator untuk storage sama |
 | `versions` kosong / indeks versi tidak ada | Generate dataset dan tunggu SUCCEEDED sebelum sync/process |
 | `NODE_OFFLINE` / job FAILED | Cek status worker, replica version, rules dan error pada GET_JOB |
-| Mode multiprocessing belum terintegrasi | Gunakan engine/test library; adapter coordinator masih pekerjaan Rakha/Seli |
+| Dashboard menunjuk port salah | Set Coordinator host/port di sidebar, atau DPSDPS_HOST/DPSDPS_PORT saat startup |
 
 Bila port 5000 terpakai, coordinator dapat dijalankan dengan `--port 5100`.
 Worker harus memakai `--coordinator-port 5100`, dan client memakai
 `Client(port=5100)`. `--host`, `--storage`, dan alamat coordinator worker tersedia
 melalui `--help` pada module executable masing-masing.
 
-## Sisa persiapan untuk aplikasi terpadu (dashboard → seluruh service)
+## Status akhir integrasi dan sisa dokumentasi
 
-Backend sequential/distributed sudah dapat dicoba dengan urutan di atas.
-Untuk menjalankan seluruh project dari dashboard, masih perlu:
+Data, tiga mode processing, benchmark, replica dan dashboard sudah terhubung.
+Perbaikan review R1–R3 sudah memiliki regression tests. Pekerjaan lanjutan tim:
 
 | Pemilik | Persiapan berikutnya |
 |---|---|
-| Seli + Rakha | Adapter multiprocessing/benchmark ke coordinator, validasi options dan metadata eksperimen |
-| Seli | Lengkapi `scripts.run_cluster` dan `scripts.run_benchmark`; keduanya masih placeholder |
-| Manda | Client TCP dashboard, submit/poll job tanpa duplikasi, rules core A–E, sumber benchmark aktual dan dependency pinning |
-| Gina + Seli | Tuntaskan [review R1–R3](docs/SCHEMA_REPOSITORY_REVIEW.md): ID mutasi strict, orphan snapshot, koordinasi publisher |
-| Semua | Fresh setup target Python 3.12, integration UI, screenshot/video aktual, laporan dan pengesahan rules |
+| Seli | Fresh setup pada target Python 3.12/perangkat lain, final review dan penyatuan laporan |
+| Rakha | Analisis raw benchmark aktual dan skala tambahan opsional |
+| Manda | Screenshot/video browser aktual dan laporan 4.5/4.6/5.5 |
+| Gina + Nisrina | Dokumentasi data/replica dan demo failure/LAN bila diwajibkan |
+| Semua | Pengesahan rules, laporan dan review PR |
 
-Pekerjaan tersebut dicatat pada [TODOS.md](TODOS.md) dan belum dilanjutkan di
-luar scope Nisrina. Arsitektur utama tidak perlu dirombak.
+Pekerjaan tersebut dicatat pada [TODOS.md](TODOS.md). Task scripts Seli sudah
+diselesaikan; dashboard dan modul anggota lain tetap mengikuti ownership masing-masing.
+Arsitektur utama tidak perlu dirombak.
 
 ## Ownership
 
@@ -320,4 +422,4 @@ luar scope Nisrina. Arsitektur utama tidak perlu dirombak.
 
 Coordinator application di `core/application.py`; transport tersedia di
 `distributed/coordinator.py`. Worker membaca replica lokal read-only. Dashboard
-akan dihubungkan melalui client; penulisan primary tetap melalui single writer.
+terhubung melalui client; penulisan primary tetap melalui single writer.

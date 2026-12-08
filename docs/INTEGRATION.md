@@ -183,6 +183,26 @@ Response: protocol_version, request_id (echo), type, sender, payload; error payl
 
 Mode: sequential, multiprocessing, benchmark, distributed. C = coordinator; W = worker. Batasi pagination dan partisi agar frame tidak melampaui limit. Chunk raw maksimum 256 KiB. Hasil besar diserialisasi ke JSON UTF-8 dan ditransfer dengan kind=result; snapshot menggunakan kind=snapshot. TASK_RESULT dengan transfer_id baru diterima setelah transfer lengkap.
 
+### Endpoint integrasi live yang sudah tersedia
+
+- SUBMIT_JOB: mode sequential/multiprocessing/distributed; options `{}` untuk
+  sequential/distributed dan `{"workers":2}` untuk multiprocessing (integer 1–64).
+  Options disimpan pada `job_options`; GET_JOB processing mengembalikan mode/options/tasks.
+- RUN_BENCHMARK: version, workers (1–8 ukuran pool unik 1–64), repeats (1–20,
+  default 5), include_distributed (bool, default false) → job_id cepat.
+  GET_JOB operation menyediakan result report setelah SUCCEEDED.
+- GET_JOBS: offset/limit → rows/total gabungan processing dan operation jobs.
+- GET_STATUS juga menyediakan rules, rules_hash dan modes sehingga dashboard
+  menggunakan aturan grading backend, bukan konversi terpisah.
+- DATA_MUTATION update_grade dapat menyertakan version untuk menolak edit dari
+  snapshot lama; update valid mempublish versi baru, bukan mengubah snapshot lama.
+- Operation jobs generate/sync/mutation/benchmark disimpan pada service_jobs;
+  startup menandai operasi terinterupsi FAILED. Benchmark raw masuk benchmark_results
+  dan artefak CSV/JSON disimpan pada storage/benchmarks/<experiment_id>.
+- Local pool timing meliputi partition/startup/compute/merge. Snapshot read/export
+  dicatat terpisah. Distributed report mengukur coordinator submit→persist termasuk
+  TCP worker, tidak termasuk polling client. Dua batas ukur tidak dicampur.
+
 ## 7. Replication contract
 1. Commit data akademik, buat snapshot konsisten dan publish manifest sebelum menerima job versi tersebut.
 2. TRANSFER_BEGIN mencatat ukuran, hash dan versi; tulis chunk berurutan ke file sementara dengan offset tervalidasi.
