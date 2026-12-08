@@ -17,6 +17,7 @@ import os
 import sqlite3
 import stat
 import threading
+from uuid import uuid4
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,6 +28,8 @@ from data_management.seed import apply_schema, insert_academic, schema_statement
 EXPECTED_STUDENTS = 500
 EXPECTED_COURSES = 5
 _ID_CHUNK = 500
+_PUBLISH_LOCKS = {}
+_LOCK_GUARD = threading.Lock()
 
 # Urutan kolom = urutan field GradeRecord.
 RECORDS_SQL = (
@@ -100,6 +103,14 @@ def _check_nilai(nilai):
     if type(nilai) not in (int, float) or not math.isfinite(nilai) or not 0 <= nilai <= 100:
         raise ValueError("nilai harus bilangan hingga 0-100")
 
+def _check_student_id(student_id):
+    if type(student_id) is not int or student_id < 1:
+        raise ValueError('student_id harus integer positif, bukan bool')
+
+def _check_course(code):
+    if not isinstance(code, str) or not code or code != code.strip():
+        raise ValueError('kode_mk harus string nonkosong tanpa spasi tepi')
+
 
 class DataService:
     def __init__(self, writer, storage=None, register_version=None, strict_main_dataset=True):
@@ -112,7 +123,9 @@ class DataService:
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
         self.register_version = register_version
         self.strict_main_dataset = strict_main_dataset
-        self._publish_lock = threading.Lock()
+        # One coordinator process per primary; all its service instances share this lock.
+        with _LOCK_GUARD:
+            self._publish_lock = _PUBLISH_LOCKS.setdefault(str(Path(writer.path).resolve()), threading.Lock())
         self.writer.submit(self._init_schema).result()
 
     # ---------- primary: schema dan CRUD (semua lewat single writer) ----------
@@ -152,6 +165,8 @@ class DataService:
         return self.writer.submit(work).result()
 
     def update_grade(self, student_id, kode_mk, nilai):
+        _check_student_id(student_id)
+        _check_course(kode_mk)
         _check_nilai(nilai)
 
         def work(db):
@@ -166,6 +181,8 @@ class DataService:
         return self.writer.submit(work).result()
 
     def delete_grade(self, student_id, kode_mk):
+        _check_student_id(student_id)
+        _check_course(kode_mk)
         def work(db):
             changed = db.execute(
                 "DELETE FROM grades WHERE student_id=? "
@@ -178,6 +195,7 @@ class DataService:
         return self.writer.submit(work).result()
 
     def delete_student(self, student_id):
+        _check_student_id(student_id)
         def work(db):
             db.execute("DELETE FROM grades WHERE student_id=?", (student_id,))
             changed = db.execute("DELETE FROM students WHERE id=?", (student_id,)).rowcount
@@ -218,11 +236,13 @@ class DataService:
                     "SELECT COALESCE(MAX(version), 0) + 1 FROM dataset_versions"
                 ).fetchone()[0]
             ).result()
+            # Preserve orphan finals after a crash, skip their versions without clobbering.
+            disk_versions = [int(path.stem.removeprefix('dataset_v'))
+                             for path in self.snapshot_dir.glob('dataset_v*.db')
+                             if path.stem.removeprefix('dataset_v').isdigit()]
+            version = max([version - 1] + disk_versions) + 1
             final = self.snapshot_dir / f"dataset_v{version}.db"
-            if final.exists():
-                raise FileExistsError(str(final))
-            temp = final.with_name(final.name + ".tmp")
-            temp.unlink(missing_ok=True)
+            temp = final.with_name(final.name + f'.{uuid4()}.tmp')
             try:
                 self._build_snapshot(temp, records, version, seed)
                 digest, size = _sha256(temp), temp.stat().st_size

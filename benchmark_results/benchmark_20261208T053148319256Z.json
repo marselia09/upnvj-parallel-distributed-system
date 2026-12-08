@@ -1,0 +1,243 @@
+{
+  "raw_runs": [
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.009264207998057827,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.009200125001370907,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.009308167005656287,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.009860709018539637,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.009479541971813887,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.14714575000107288,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.12109891598811373,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.11217708300682716,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.11186670800088905,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.10949708300177008,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.12195274999248795,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.14336637500673532,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.15641525000683032,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.14130449999356642,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.1451812500017695,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.22908745799213648,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.24110908299917355,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.26841337501537055,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.18875120801385492,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.19191391600179486,
+      "read_s": 0.0,
+      "write_s": 0.0
+    }
+  ],
+  "medians": {
+    "sequential": {
+      "elapsed_s": 0.009308167005656287,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    "multiprocessing_2": {
+      "elapsed_s": 0.11217708300682716,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    "multiprocessing_4": {
+      "elapsed_s": 0.14336637500673532,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    "multiprocessing_8": {
+      "elapsed_s": 0.22908745799213648,
+      "read_s": 0.0,
+      "write_s": 0.0
+    }
+  },
+  "speedup": {
+    "multiprocessing_2": 0.08297743849418679,
+    "multiprocessing_4": 0.06492573314502087,
+    "multiprocessing_8": 0.04063149980901964
+  },
+  "throughput": {
+    "sequential": 268581.34351057804,
+    "multiprocessing_2": 22286.191911835045,
+    "multiprocessing_4": 17437.84063649897,
+    "multiprocessing_8": 10912.86280755629
+  },
+  "efficiency": {
+    "multiprocessing_2": 4.148871924709339,
+    "multiprocessing_4": 1.6231433286255217,
+    "multiprocessing_8": 0.5078937476127454
+  },
+  "environment": {
+    "python_version": "3.14.6 (main, Jun 10 2026, 10:03:53) [Clang 21.0.0 (clang-2100.0.123.102)]",
+    "python_implementation": "CPython",
+    "operating_system": "Darwin",
+    "operating_system_release": "25.6.0",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 8,
+    "execution_location": "client CLI",
+    "coordinator": "127.0.0.1:5100",
+    "dataset_version": 1,
+    "seed": 42,
+    "snapshot_sha256": "11097f3b28d857a9c2982ed3fffe9732fae0bde2d40abcaad66e30228027c352",
+    "record_count": 2500,
+    "rules_hash": "cb775547f3da5fe9572f3145b4c911f491023238c1dcbe138c0de2abbb25403f",
+    "timestamp_utc": "2026-12-08T05:31:50.866325+00:00",
+    "timing_boundary": "elapsed_s includes partition, process startup, compute and merge; single TCP fetch/export are outside each repeated engine timing",
+    "snapshot_fetch_s": 0.05920991700259037,
+    "per_run_io": "read_s/write_s=0: records already in memory; raw CSV export timed separately",
+    "raw_csv_export_s": 0.000616749981418252
+  }
+}

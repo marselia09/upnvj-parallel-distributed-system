@@ -1,0 +1,373 @@
+{
+  "raw_runs": [
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.0089248750009574,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.10886283300351351,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.12865479200263508,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 1,
+      "record_count": 2500,
+      "elapsed_s": 0.18771083300816827,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.008645541995065287,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.10976775002200156,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.128926458011847,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 2,
+      "record_count": 2500,
+      "elapsed_s": 0.28357370902085677,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.009483292000368237,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.11340695800026879,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.12758345800102688,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 3,
+      "record_count": 2500,
+      "elapsed_s": 0.20248354200157337,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.00906525002210401,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.10379762499360368,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.11570362499332987,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 4,
+      "record_count": 2500,
+      "elapsed_s": 0.20408837497234344,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.008695124997757375,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 2,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.10213604100863449,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 4,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.1227289579983335,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    {
+      "mode": "multiprocessing",
+      "workers": 8,
+      "repeat_no": 5,
+      "record_count": 2500,
+      "elapsed_s": 0.19165791699197143,
+      "read_s": 0.0,
+      "write_s": 0.0
+    }
+  ],
+  "medians": {
+    "sequential": {
+      "elapsed_s": 0.0089248750009574,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    "multiprocessing_2": {
+      "elapsed_s": 0.10886283300351351,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    "multiprocessing_4": {
+      "elapsed_s": 0.12758345800102688,
+      "read_s": 0.0,
+      "write_s": 0.0
+    },
+    "multiprocessing_8": {
+      "elapsed_s": 0.20248354200157337,
+      "read_s": 0.0,
+      "write_s": 0.0
+    }
+  },
+  "speedup": {
+    "multiprocessing_2": 0.08198275531438128,
+    "multiprocessing_4": 0.06995323015061691,
+    "multiprocessing_8": 0.04407703911505089
+  },
+  "throughput": {
+    "sequential": 280115.96798070753,
+    "multiprocessing_2": 22964.678862613408,
+    "multiprocessing_4": 19595.01677701727,
+    "multiprocessing_8": 12346.682477435988
+  },
+  "efficiency": {
+    "multiprocessing_2": 4.099137765719064,
+    "multiprocessing_4": 1.7488307537654229,
+    "multiprocessing_8": 0.5509629889381361
+  },
+  "environment": {
+    "python_version": "3.14.6 (main, Jun 10 2026, 10:03:53) [Clang 21.0.0 (clang-2100.0.123.102)]",
+    "python_implementation": "CPython",
+    "operating_system": "Darwin",
+    "operating_system_release": "25.6.0",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 8,
+    "snapshot_read_s": 0.005368875019485131,
+    "timing_boundary": "elapsed_s includes partition/startup/compute/merge; snapshot read and export measured separately",
+    "experiment_id": "fd8c490c-a639-4a11-ae23-2d048729b72b",
+    "execution_location": "coordinator",
+    "dataset_version": 1,
+    "seed": 42,
+    "snapshot_sha256": "11097f3b28d857a9c2982ed3fffe9732fae0bde2d40abcaad66e30228027c352",
+    "record_count": 2500,
+    "rules_hash": "cb775547f3da5fe9572f3145b4c911f491023238c1dcbe138c0de2abbb25403f",
+    "timestamp_utc": "2026-12-08T08:10:24.142683+00:00",
+    "run_order": "sequential then each pool size, alternating per repeat",
+    "per_run_io": "read_s/write_s=0: in-memory engine timings; snapshot/export I/O measured separately",
+    "raw_csv_export_s": 0.0002821669913828373
+  },
+  "distributed_report": {
+    "raw_runs": [
+      {
+        "mode": "sequential",
+        "workers": 1,
+        "repeat_no": 1,
+        "record_count": 2500,
+        "elapsed_s": 0.026167541975155473,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "877ded28-8c93-42ab-b75f-7179045cdb66"
+      },
+      {
+        "mode": "distributed",
+        "workers": 3,
+        "repeat_no": 1,
+        "record_count": 2500,
+        "elapsed_s": 0.03759983301279135,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "5a997092-5c33-464c-be91-5e2b0fba2729"
+      },
+      {
+        "mode": "sequential",
+        "workers": 1,
+        "repeat_no": 2,
+        "record_count": 2500,
+        "elapsed_s": 0.02498170899343677,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "1453fc32-29d1-4cb4-a6b3-1c0e791524dc"
+      },
+      {
+        "mode": "distributed",
+        "workers": 3,
+        "repeat_no": 2,
+        "record_count": 2500,
+        "elapsed_s": 0.11700329199084081,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "33b9b5a2-cbb6-4a85-910b-6aff0d12bfff"
+      },
+      {
+        "mode": "sequential",
+        "workers": 1,
+        "repeat_no": 3,
+        "record_count": 2500,
+        "elapsed_s": 0.032818625011714175,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "6b857646-ff23-4edc-abde-33f5fea52ec2"
+      },
+      {
+        "mode": "distributed",
+        "workers": 3,
+        "repeat_no": 3,
+        "record_count": 2500,
+        "elapsed_s": 0.03636737499618903,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "c0ee6ac8-55d0-489a-9e9c-017b8cb91594"
+      },
+      {
+        "mode": "sequential",
+        "workers": 1,
+        "repeat_no": 4,
+        "record_count": 2500,
+        "elapsed_s": 0.026403291994938627,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "eda2694a-7be9-4e34-a58d-7e4ff0c2fe5a"
+      },
+      {
+        "mode": "distributed",
+        "workers": 3,
+        "repeat_no": 4,
+        "record_count": 2500,
+        "elapsed_s": 0.029302291019121185,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "cfb0de03-e4a1-4621-b53a-1811cc8ed50f"
+      },
+      {
+        "mode": "sequential",
+        "workers": 1,
+        "repeat_no": 5,
+        "record_count": 2500,
+        "elapsed_s": 0.04487424998660572,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "4026f3d3-1b1d-4f14-904a-bd42d652c0e1"
+      },
+      {
+        "mode": "distributed",
+        "workers": 3,
+        "repeat_no": 5,
+        "record_count": 2500,
+        "elapsed_s": 0.04067766698426567,
+        "read_s": 0.0,
+        "write_s": 0.0,
+        "job_id": "ed49e6c3-e58d-4083-8575-b1476fd8b773"
+      }
+    ],
+    "medians": {
+      "sequential": 0.026403291994938627,
+      "distributed": 0.03759983301279135
+    },
+    "speedup": 0.702218331287703,
+    "throughput": {
+      "sequential": 94685.1627622509,
+      "distributed": 66489.65699261238
+    },
+    "environment": {
+      "python_version": "3.14.6 (main, Jun 10 2026, 10:03:53) [Clang 21.0.0 (clang-2100.0.123.102)]",
+      "python_implementation": "CPython",
+      "operating_system": "Darwin",
+      "operating_system_release": "25.6.0",
+      "machine": "arm64",
+      "processor": "arm",
+      "cpu_count": 8,
+      "dataset_version": 1,
+      "timing_boundary": "coordinator submit through final persistence, including snapshot read and task TCP transfer; client polling excluded"
+    }
+  },
+  "artifacts": {
+    "raw_csv": "/Users/macbook/Documents/tugasMBG/PemorsesanPararel/upnvj-parallel-distributed-system/storage/benchmarks/fd8c490c-a639-4a11-ae23-2d048729b72b/raw.csv",
+    "report_json": "/Users/macbook/Documents/tugasMBG/PemorsesanPararel/upnvj-parallel-distributed-system/storage/benchmarks/fd8c490c-a639-4a11-ae23-2d048729b72b/report.json",
+    "distributed_csv": "/Users/macbook/Documents/tugasMBG/PemorsesanPararel/upnvj-parallel-distributed-system/storage/benchmarks/fd8c490c-a639-4a11-ae23-2d048729b72b/distributed.csv"
+  }
+}

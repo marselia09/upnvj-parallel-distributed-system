@@ -225,6 +225,38 @@ class DataServiceTests(unittest.TestCase):
             self.service.publish_snapshot()
         self.assertEqual(self.count('dataset_versions'), 0)
 
+    def test_review_r1_strict_mutation_ids(self):
+        records = academic_fixture()
+        self.service.insert_records(records)
+        for invalid in (True, False, '1', 1.0, 0, -1):
+            for operation in (lambda: self.service.update_grade(invalid, 'A', 12),
+                              lambda: self.service.delete_grade(invalid, 'A'),
+                              lambda: self.service.delete_student(invalid)):
+                with self.subTest(value=invalid), self.assertRaises(ValueError):
+                    operation()
+                self.assertEqual(self.service.load_primary_records(), records)
+
+    def test_review_r2_orphan_does_not_block_publish(self):
+        records = self.main_dataset()
+        orphan = self.service.snapshot_dir / 'dataset_v1.db'
+        self.service._build_snapshot(orphan, records, 1, 42)
+        before = hashlib.sha256(orphan.read_bytes()).hexdigest()
+        published = self.service.publish_snapshot(42)
+        self.assertEqual(published.version, 2)
+        self.assertEqual(hashlib.sha256(orphan.read_bytes()).hexdigest(), before)
+        self.assertEqual(self.service.load_records(2), records)
+
+    def test_review_r3_concurrent_publishers(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.main_dataset()
+        other = DataService(self.writer, storage=self.root)
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(service.publish_snapshot, 42) for service in (self.service, other)]
+            manifests = [future.result(timeout=10) for future in futures]
+        self.assertEqual({manifest.version for manifest in manifests}, {1, 2})
+        for manifest in manifests:
+            self.assertTrue(self.service.verify_snapshot(manifest.version))
+
 
 if __name__ == '__main__':
     unittest.main()

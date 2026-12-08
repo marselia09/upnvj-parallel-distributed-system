@@ -1,12 +1,12 @@
-"""Foundation CLI; network/UI commands become available after owner integration."""
+"""Database setup entrypoint; scripts.run_cluster launches the integrated app."""
 import argparse
-from scripts.setup import main as setup
+from scripts.setup import initialize
 
 def main():
     parser = argparse.ArgumentParser(description='Student processing system')
     parser.add_argument('command', choices=['setup'])
     parser.parse_args()
-    setup()
+    print(initialize())
 
 if __name__ == '__main__':
     main()

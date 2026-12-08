@@ -42,13 +42,20 @@ class CoordinatorApplication:
     def submit_job(self, version, mode, options):
         if mode not in self.engines:
             raise ValueError(f'Engine {mode!r} is not integrated')
-        if options:
-            raise ValueError('No engine options supported yet; configure engine adapter explicitly')
+        if not isinstance(options, dict):
+            raise ValueError('options must be an object')
+        allowed = {'workers'} if mode == 'multiprocessing' else set()
+        if set(options) - allowed:
+            raise ValueError('Unsupported engine options')
+        if 'workers' in options and (type(options['workers']) is not int or not 1 <= options['workers'] <= 64):
+            raise ValueError('workers must be an integer 1..64')
         job_id = str(uuid4())
-        self.writer.submit(lambda db: db.execute(
-            'INSERT INTO jobs VALUES (?,?,?,?,?,?,NULL,NULL)',
-            (job_id, version, mode, self.rules.rules_hash, 'QUEUED', utc_now())
-        ).rowcount).result()
+        def create(db):
+            db.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,NULL,NULL)',
+                       (job_id, version, mode, self.rules.rules_hash, 'QUEUED', utc_now()))
+            db.execute('INSERT INTO job_options VALUES (?,?)',
+                       (job_id, json.dumps(options, allow_nan=False)))
+        self.writer.submit(create).result()
         return job_id
 
     def execute_job(self, job_id):
@@ -66,7 +73,7 @@ class CoordinatorApplication:
             if job['rules_hash'] != self.rules.rules_hash:
                 raise ValueError('RULES_MISMATCH')
             records = self.load_records(job['version'])
-            result = self.engines[job['mode']](records, self.rules, {})
+            result = self.engines[job['mode']](records, self.rules, self.get_options(job_id))
             if result.record_count != len(records):
                 raise ValueError('Incomplete engine result')
             expected_students = {r.student_id for r in records}
@@ -100,6 +107,11 @@ class CoordinatorApplication:
             raise KeyError(job_id)
         return JobStatus(job_id, row['status'], float(row['status'] == 'SUCCEEDED'),
                          row['version'], row['error'], row['status'] == 'SUCCEEDED')
+
+    def get_options(self, job_id):
+        row = self.writer.submit(lambda db: db.execute(
+            'SELECT options_json FROM job_options WHERE job_id=?', (job_id,)).fetchone()).result()
+        return json.loads(row[0]) if row else {}
 
     def get_results(self, job_id, offset=0, limit=100):
         if type(offset) is not int or type(limit) is not int or offset < 0 or not 1 <= limit <= 1000:

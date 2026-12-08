@@ -1,5 +1,12 @@
 # Review schema dan repository
 
+**Update integrasi:** R1–R3 di bawah adalah temuan historis dan sudah ditangani.
+Regression tests `test_review_r1_strict_mutation_ids`,
+`test_review_r2_orphan_does_not_block_publish`, dan
+`test_review_r3_concurrent_publishers` ada di tests/test_data.py. ID mutasi strict;
+orphan final dipertahankan dan nomornya dilewati; lock publish dibagi per primary
+dalam proses coordinator dengan temp unik. Tetap gunakan satu coordinator per storage.
+
 Review terhadap implementasi pada commit `17c6b6d` (branch `Seli`), dengan
 perubahan dokumentasi lokal tetap dipertahankan. Scope: schema akademik/metadata,
 DataService, seed helpers, SnapshotRepository, SingleWriter dan tests terkait.
@@ -11,7 +18,7 @@ implementasi dalam review ini.
 Schema akademik dan repository sudah sesuai fondasi kontrak: FK, UNIQUE pasangan,
 CHECK range, WAL/busy_timeout, single writer, immutable/versioned reads dan
 sum/count processing dapat diintegrasikan. **Review selesai, tetapi masih ada
-tiga temuan terbuka** sebelum dinyatakan siap untuk integrasi concurrent/restart.
+tiga temuan pada waktu review**; status penyelesaiannya ada pada update di atas.
 
 ## Temuan
 

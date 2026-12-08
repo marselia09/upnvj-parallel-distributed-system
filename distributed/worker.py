@@ -3,6 +3,7 @@ import argparse
 import sqlite3
 import threading
 import time
+import signal
 from dataclasses import asdict
 from contextlib import closing
 from pathlib import Path
@@ -163,6 +164,8 @@ class Worker:
         self.rpc.close()
 
 def main():
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     parser = argparse.ArgumentParser(description='Read-only academic replica worker')
     parser.add_argument('--node-id', required=True)
     parser.add_argument('--host', default=Settings().host)
