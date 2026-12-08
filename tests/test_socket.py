@@ -67,3 +67,39 @@ class ProtocolAcceptanceTests(unittest.TestCase):
         for frame in frames:
             with self.subTest(frame=frame), self.assertRaises(ValueError):
                 receive(FragmentedSocket(frame))
+
+    def test_nonfinite_duplicate_keys_and_invalid_envelopes(self):
+        for raw in (b'{"number":1e999}', b'{"number":NaN}', b'{"x":1,"x":2}'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                protocol.decode_json(raw)
+        for message in ([], {}, dict(self.message(), protocol_version=True),
+                        dict(self.message(), request_id=''), dict(self.message(), payload=[])):
+            with self.subTest(message=message), self.assertRaises(ValueError):
+                protocol.validate_envelope(message)
+
+    def test_client_detects_echo_mismatch_and_maps_remote_error(self):
+        import threading
+        from distributed.client import Client, RemoteError
+        def respond(listener, mismatch):
+            sock, _ = listener.accept()
+            with sock:
+                request = protocol.receive_message(sock)
+                response = dict(protocol_version=1,
+                    request_id='wrong' if mismatch else request['request_id'],
+                    type='ERROR', sender='test', payload=dict(code='TEST_ERROR', message='expected', retryable=True))
+                protocol.send_message(sock, response)
+        for mismatch in (True, False):
+            with socket.socket() as listener:
+                listener.bind(('127.0.0.1', 0))
+                listener.listen()
+                thread = threading.Thread(target=respond, args=(listener, mismatch))
+                thread.start()
+                try:
+                    with self.assertRaises(ValueError) as caught:
+                        Client(*listener.getsockname(), timeout=1).request('GET_STATUS')
+                    if not mismatch:
+                        self.assertIsInstance(caught.exception, RemoteError)
+                        self.assertEqual(caught.exception.code, 'TEST_ERROR')
+                        self.assertTrue(caught.exception.retryable)
+                finally:
+                    thread.join(timeout=2)
