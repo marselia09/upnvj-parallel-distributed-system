@@ -1,3 +1,4 @@
+
 """Reproducible benchmark for sequential and multiprocessing engines."""
 
 import csv
@@ -37,10 +38,16 @@ def run_benchmark_records(
     if type(repeats) is not int or repeats < 1:
         raise ValueError("repeats must be a positive integer")
 
-    workers = tuple(workers or DEFAULT_WORKERS)
+    if workers is None:
+        workers = DEFAULT_WORKERS
+    else:
+        workers = tuple(workers)
 
     if not workers:
         raise ValueError("workers cannot be empty")
+
+    if len(set(workers)) != len(workers):
+        raise ValueError("worker counts cannot contain duplicates")
 
     for count in workers:
         if type(count) is not int or count < 1:
