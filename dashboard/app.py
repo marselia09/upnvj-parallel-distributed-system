@@ -793,6 +793,181 @@ elif page == "Benchmark":
                 "lebih lambat daripada sequential."
             )
 
+
+            # ==========================================
+            # BENCHMARK SEQUENTIAL VS DISTRIBUTED
+            # ==========================================
+
+            st.divider()
+            st.subheader("Benchmark Sistem Terdistribusi")
+
+            distributed_file = (
+                ROOT.parent
+                / "benchmark_results"
+                / "raw_distributed_benchmark.csv"
+            )
+
+            if distributed_file.exists():
+
+                distributed_data = pd.read_csv(distributed_file)
+
+                required_distributed = {
+                    "mode", "workers", "repeat_no",
+                    "record_count", "elapsed_s"
+                }
+
+                if not required_distributed.issubset(
+                    distributed_data.columns
+                ):
+                    raise ValueError(
+                        "Format CSV distributed tidak sesuai."
+                    )
+
+                distributed_summary = (
+                    distributed_data
+                    .groupby(["mode", "workers"], as_index=False)
+                    .agg(
+                        median_time=("elapsed_s", "median"),
+                        average_time=("elapsed_s", "mean"),
+                        total_runs=("repeat_no", "count"),
+                        record_count=("record_count", "first")
+                    )
+                )
+
+                baseline_rows = distributed_summary[
+                    distributed_summary["mode"] == "sequential"
+                ]
+
+                if baseline_rows.empty:
+                    raise ValueError(
+                        "Baseline sequential distributed tidak ditemukan."
+                    )
+
+                baseline_time = baseline_rows.iloc[0]["median_time"]
+
+                distributed_summary["speedup"] = (
+                    baseline_time / distributed_summary["median_time"]
+                )
+
+                distributed_summary["throughput"] = (
+                    distributed_summary["record_count"]
+                    / distributed_summary["median_time"]
+                )
+
+                distributed_summary["efficiency"] = (
+                    distributed_summary["speedup"]
+                    / distributed_summary["workers"] * 100
+                )
+
+                distributed_summary["metode"] = (
+                    distributed_summary["mode"].map({
+                        "sequential": "Sequential (TCP)",
+                        "distributed": "Distributed (3 Worker)"
+                    })
+                )
+
+                st.caption(
+                    "Pengukuran end-to-end melalui TCP Coordinator. "
+                    "Hasil ini dipisahkan dari benchmark lokal."
+                )
+
+                st.subheader("Ringkasan Sequential vs Distributed")
+
+                st.dataframe(
+                    distributed_summary[
+                        [
+                            "metode",
+                            "total_runs",
+                            "median_time",
+                            "average_time",
+                            "throughput",
+                            "speedup",
+                            "efficiency"
+                        ]
+                    ].rename(columns={
+                        "metode": "Metode",
+                        "total_runs": "Jumlah Pengujian",
+                        "median_time": "Median (detik)",
+                        "average_time": "Rata-rata (detik)",
+                        "throughput": "Throughput (data/detik)",
+                        "speedup": "Speedup",
+                        "efficiency": "Efisiensi (%)"
+                    }).round(4),
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                st.subheader("Execution Time Distributed")
+
+                fig_distributed_time = px.bar(
+                    distributed_summary,
+                    x="metode",
+                    y="median_time",
+                    color="mode",
+                    text="median_time",
+                    title="Median Waktu Sequential vs Distributed",
+                    labels={
+                        "metode": "Metode",
+                        "median_time": "Waktu (detik)",
+                        "mode": "Jenis Pemrosesan"
+                    }
+                )
+
+                st.plotly_chart(
+                    fig_distributed_time,
+                    use_container_width=True
+                )
+
+                st.subheader("Speedup Distributed")
+
+                fig_distributed_speedup = px.bar(
+                    distributed_summary,
+                    x="metode",
+                    y="speedup",
+                    color="mode",
+                    text="speedup",
+                    title="Speedup terhadap Sequential TCP",
+                    labels={
+                        "metode": "Metode",
+                        "speedup": "Speedup",
+                        "mode": "Jenis Pemrosesan"
+                    }
+                )
+
+                fig_distributed_speedup.add_hline(
+                    y=1,
+                    line_dash="dash",
+                    annotation_text="Baseline Sequential"
+                )
+
+                st.plotly_chart(
+                    fig_distributed_speedup,
+                    use_container_width=True
+                )
+
+                distributed_result = distributed_summary[
+                    distributed_summary["mode"] == "distributed"
+                ].iloc[0]
+
+                if distributed_result["speedup"] > 1:
+                    st.success(
+                        "Distributed lebih cepat daripada Sequential "
+                        "pada pengujian end-to-end ini."
+                    )
+                else:
+                    st.info(
+                        "Sequential lebih cepat daripada Distributed "
+                        "pada pengujian end-to-end ini. Hal ini dapat "
+                        "disebabkan overhead komunikasi dan koordinasi "
+                        "pada ukuran dataset yang diuji."
+                    )
+
+            else:
+                st.warning(
+                    "File raw_distributed_benchmark.csv belum ditemukan."
+                )
+
+
             show_status(
                 "Data benchmark berhasil dibaca dari hasil pengujian.",
                 "success"
