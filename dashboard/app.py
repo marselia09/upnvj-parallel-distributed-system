@@ -495,29 +495,137 @@ elif page == "Statistik Akademik":
     )
 
 
+
 # ==================================================
 # 10. BENCHMARK
 # ==================================================
 
 elif page == "Benchmark":
 
-    st.header(
-        "Analisis Kinerja Komputasi"
-    )
+    import plotly.express as px
 
-    benchmark_file = ROOT / "benchmark.csv"
+    st.header("Analisis Kinerja Komputasi")
+
+    benchmark_file = (
+        ROOT.parent
+        / "benchmark_results"
+        / "raw_benchmark.csv"
+    )
 
     if benchmark_file.exists():
 
         try:
+            benchmark = pd.read_csv(benchmark_file)
 
-            benchmark = pd.read_csv(
-                benchmark_file
+            required_columns = {
+                "mode",
+                "workers",
+                "repeat_no",
+                "record_count",
+                "elapsed_s"
+            }
+
+            if not required_columns.issubset(benchmark.columns):
+                raise ValueError(
+                    "Format kolom CSV benchmark tidak sesuai."
+                )
+
+            # Ringkasan berdasarkan metode dan jumlah worker
+            summary = (
+                benchmark
+                .groupby(["mode", "workers"], as_index=False)
+                .agg(
+                    median_time=("elapsed_s", "median"),
+                    average_time=("elapsed_s", "mean"),
+                    min_time=("elapsed_s", "min"),
+                    max_time=("elapsed_s", "max"),
+                    total_runs=("repeat_no", "count"),
+                    record_count=("record_count", "first")
+                )
             )
 
-            st.subheader(
-                "Data Hasil Benchmark"
+            # Menghitung throughput
+            summary["throughput"] = (
+                summary["record_count"] / summary["median_time"]
             )
+
+            # Mengambil median waktu sequential sebagai baseline
+            sequential_rows = summary[
+                summary["mode"] == "sequential"
+            ]
+
+            if sequential_rows.empty:
+                raise ValueError(
+                    "Data benchmark sequential tidak ditemukan."
+                )
+
+            sequential_time = sequential_rows.iloc[0]["median_time"]
+
+            # Menghitung speedup dan efficiency
+            summary["speedup"] = (
+                sequential_time / summary["median_time"]
+            )
+
+            summary["efficiency"] = summary.apply(
+    lambda row: (
+        row["speedup"] / row["workers"] * 100
+        if row["mode"] == "multiprocessing"
+        else float("nan")
+    ),
+    axis=1
+)
+
+            # Nama metode untuk tampilan
+            summary["metode"] = summary.apply(
+                lambda row:
+                    "Sequential"
+                    if row["mode"] == "sequential"
+                    else f"Multiprocessing ({int(row['workers'])} worker)",
+                axis=1
+            )
+
+            # METRIK UTAMA
+            st.subheader("Ringkasan Hasil Benchmark")
+
+            sequential_result = summary[
+                summary["mode"] == "sequential"
+            ].iloc[0]
+
+            fastest_result = summary.loc[
+                summary["median_time"].idxmin()
+            ]
+
+            col1, col2, col3, col4 = st.columns(4)
+
+            col1.metric(
+                "Jumlah Pengujian",
+                len(benchmark)
+            )
+
+            col2.metric(
+                "Jumlah Data",
+                f"{int(benchmark['record_count'].iloc[0]):,}"
+            )
+
+            col3.metric(
+                "Median Sequential",
+                f"{sequential_time:.5f} detik"
+            )
+
+            col4.metric(
+                "Metode Tercepat",
+                fastest_result["metode"]
+            )
+
+            st.caption(
+                "Pengujian menggunakan data sintetis dengan "
+                "5 kali pengulangan pada setiap konfigurasi."
+            )
+
+            st.divider()
+
+            # TABEL DATA MENTAH
+            st.subheader("Data Mentah Hasil Benchmark")
 
             st.dataframe(
                 benchmark,
@@ -525,62 +633,168 @@ elif page == "Benchmark":
                 hide_index=True
             )
 
-            if {
-                "metode",
-                "execution_time"
-            }.issubset(benchmark.columns):
+            # TABEL RINGKASAN
+            st.subheader("Ringkasan per Konfigurasi")
 
-                st.subheader(
-                    "Perbandingan Execution Time"
-                )
+            display_summary = summary[
+                [
+                    "metode",
+                    "total_runs",
+                    "median_time",
+                    "average_time",
+                    "throughput",
+                    "speedup",
+                    "efficiency"
+                ]
+            ].copy()
 
-                fig = benchmark_time_chart(
-                    benchmark
-                )
+            display_summary.columns = [
+                "Metode",
+                "Jumlah Pengujian",
+                "Median (detik)",
+                "Rata-rata (detik)",
+                "Throughput (data/detik)",
+                "Speedup",
+                "Efisiensi (%)"
+            ]
 
-                st.plotly_chart(
-                    fig,
-                    use_container_width=True
-                )
+            st.dataframe(
+                display_summary.round(4),
+                use_container_width=True,
+                hide_index=True
+            )
 
-            if {
-                "metode",
-                "speedup"
-            }.issubset(benchmark.columns):
+            st.divider()
 
-                st.subheader(
-                    "Perbandingan Speedup"
-                )
+            # GRAFIK EXECUTION TIME
+            st.subheader("Perbandingan Execution Time")
 
-                fig = benchmark_speedup_chart(
-                    benchmark
-                )
+            fig_time = px.bar(
+                summary,
+                x="metode",
+                y="median_time",
+                color="mode",
+                text="median_time",
+                labels={
+                    "metode": "Metode Pemrosesan",
+                    "median_time": "Median Waktu (detik)",
+                    "mode": "Jenis Pemrosesan"
+                },
+                title="Median Waktu Eksekusi"
+            )
 
-                st.plotly_chart(
-                    fig,
-                    use_container_width=True
-                )
+            st.plotly_chart(
+                fig_time,
+                use_container_width=True
+            )
 
-            if "throughput" in benchmark.columns:
+            # GRAFIK SPEEDUP
+            st.subheader("Perbandingan Speedup")
 
-                st.subheader(
-                    "Throughput"
-                )
+            fig_speedup = px.bar(
+                summary,
+                x="metode",
+                y="speedup",
+                color="mode",
+                text="speedup",
+                labels={
+                    "metode": "Metode Pemrosesan",
+                    "speedup": "Speedup",
+                    "mode": "Jenis Pemrosesan"
+                },
+                title="Speedup terhadap Sequential"
+            )
 
-                fig = px.bar(
-                    benchmark,
+            fig_speedup.add_hline(
+                y=1,
+                line_dash="dash",
+                annotation_text="Baseline Sequential"
+            )
+
+            st.plotly_chart(
+                fig_speedup,
+                use_container_width=True
+            )
+
+            # GRAFIK THROUGHPUT
+            st.subheader("Perbandingan Throughput")
+
+            fig_throughput = px.bar(
+                summary,
+                x="metode",
+                y="throughput",
+                color="mode",
+                text="throughput",
+                labels={
+                    "metode": "Metode Pemrosesan",
+                    "throughput": "Data per Detik",
+                    "mode": "Jenis Pemrosesan"
+                },
+                title="Throughput Pemrosesan"
+            )
+
+            st.plotly_chart(
+                fig_throughput,
+                use_container_width=True
+            )
+
+            # GRAFIK EFISIENSI
+            st.subheader("Efisiensi Multiprocessing")
+
+            parallel_summary = summary[
+                summary["mode"] == "multiprocessing"
+            ]
+
+            if not parallel_summary.empty:
+
+                fig_efficiency = px.bar(
+                    parallel_summary,
                     x="metode",
-                    y="throughput",
-                    title="Perbandingan Throughput"
+                    y="efficiency",
+                    text="efficiency",
+                    labels={
+                        "metode": "Jumlah Worker",
+                        "efficiency": "Efisiensi (%)"
+                    },
+                    title="Efisiensi Berdasarkan Jumlah Worker"
                 )
 
                 st.plotly_chart(
-                    fig,
+                    fig_efficiency,
                     use_container_width=True
                 )
+
+            st.divider()
+
+            # INTERPRETASI HASIL
+            st.subheader("Interpretasi Hasil")
+
+            if fastest_result["mode"] == "sequential":
+
+                st.info(
+                    "Pada pengujian ini, sequential memiliki "
+                    "waktu eksekusi paling rendah. Hal ini dapat "
+                    "terjadi karena overhead multiprocessing "
+                    "lebih besar daripada keuntungan pembagian "
+                    "pekerjaan pada ukuran dataset yang diuji."
+                )
+
+            else:
+
+                st.success(
+                    f"Konfigurasi tercepat adalah "
+                    f"{fastest_result['metode']}."
+                )
+
+            st.caption(
+                "Speedup dihitung dari median waktu sequential "
+                "dibagi median waktu konfigurasi yang diuji. "
+                "Nilai di bawah 1 menunjukkan konfigurasi tersebut "
+                "lebih lambat daripada sequential."
+            )
 
             show_status(
-                "Data benchmark berhasil dibaca.",
+                "Data benchmark berhasil dibaca dari hasil pengujian.",
                 "success"
             )
 
@@ -594,10 +808,10 @@ elif page == "Benchmark":
     else:
 
         show_empty_state(
-            "Hasil benchmark belum tersedia. "
-            "Menunggu file benchmark.csv dari anggota "
-            "yang mengerjakan komputasi paralel."
+            "File raw_benchmark.csv belum ditemukan."
         )
+
+
 
 
 # ==================================================
@@ -606,124 +820,244 @@ elif page == "Benchmark":
 
 elif page == "Distributed System":
 
-    st.header(
-        "Monitoring Distributed System"
+    from distributed.client import Client
+
+    st.header("Monitoring Distributed System")
+
+    st.caption(
+        "Monitoring coordinator, worker, dan database replication "
+        "melalui koneksi TCP."
     )
 
-    node_file = ROOT / "node_status.csv"
-
-    if node_file.exists():
-
-        try:
-
-            nodes = pd.read_csv(node_file)
-
-            st.subheader(
-                "Status Worker Node"
-            )
-
-            required = [
-                "node",
-                "status"
-            ]
-
-            validate_dataframe(
-                nodes,
-                required,
-                "node_status.csv"
-            )
-
-            columns = st.columns(3)
-
-            for i, (_, node) in enumerate(
-                nodes.iterrows()
-            ):
-
-                with columns[i % 3]:
-
-                    show_node_status(
-                        str(node["node"]),
-                        str(node["status"])
-                    )
-
-                    if "total_data" in nodes.columns:
-                        st.caption(
-                            f"Data diproses: "
-                            f"{node['total_data']}"
-                        )
-
-            st.subheader(
-                "Detail Node"
-            )
-
-            st.dataframe(
-                nodes,
-                use_container_width=True,
-                hide_index=True
-            )
-
-        except Exception as error:
-
-            show_error(
-                "Gagal membaca status node.",
-                str(error)
-            )
-
-    else:
-
-        st.subheader(
-            "Status Worker Node"
-        )
-
-        columns = st.columns(3)
-
-        for i, col in enumerate(columns, 1):
-
-            with col:
-                st.metric(
-                    f"Node {i}",
-                    "Belum terhubung"
-                )
-
-        show_status(
-            "Menunggu integrasi Socket Programming.",
-            "warning"
-        )
+    # Tombol refresh manual
+    if st.button("Refresh Status", key="refresh_distributed"):
+        st.rerun()
 
     st.divider()
 
-    st.subheader(
-        "Database Replication"
-    )
+    try:
+        # Menghubungkan dashboard ke Coordinator
+        client = Client(timeout=5)
 
-    replication_file = ROOT / "replication_status.csv"
+        # Mengambil status aktual dari backend
+        status_data = client.request("GET_STATUS")
 
-    if replication_file.exists():
+        nodes = status_data.get("nodes", [])
+        versions = status_data.get("versions", [])
+        replication = status_data.get("replication", [])
 
-        try:
+        # ==========================================
+        # STATUS COORDINATOR
+        # ==========================================
 
-            replication = pd.read_csv(
-                replication_file
-            )
+        st.subheader("Status Coordinator")
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric("Coordinator", "Terhubung")
+        col2.metric("Worker Terdaftar", len(nodes))
+
+        online_nodes = [
+            node for node in nodes
+            if node.get("status") == "ONLINE"
+        ]
+
+        col3.metric("Worker Online", len(online_nodes))
+
+        show_status(
+            "Dashboard berhasil terhubung dengan Coordinator TCP.",
+            "success"
+        )
+
+        st.divider()
+
+        # ==========================================
+        # STATUS WORKER
+        # ==========================================
+
+        st.subheader("Status Worker Node")
+
+        if nodes:
+
+            columns = st.columns(3)
+
+            for i, node in enumerate(nodes):
+
+                with columns[i % 3]:
+
+                    node_id = node.get("node_id", "Unknown")
+                    node_status = node.get("status", "UNKNOWN")
+
+                    show_node_status(
+                        f"Node {node_id}",
+                        node_status
+                    )
+
+                    st.caption(
+                        f"Host: {node.get('host', '-')}"
+                    )
+
+                    st.caption(
+                        f"Port: {node.get('port', '-')}"
+                    )
+
+                    st.caption(
+                        f"Versi tersedia: "
+                        f"{node.get('versions', [])}"
+                    )
+
+                    st.caption(
+                        f"Task aktif: "
+                        f"{len(node.get('active_tasks', []))}"
+                    )
+
+                    st.caption(
+                        f"Heartbeat terakhir: "
+                        f"{node.get('last_seen', '-')}"
+                    )
+
+            st.subheader("Detail Worker")
+
+            node_table = pd.DataFrame(nodes)
+
+            preferred_columns = [
+                "node_id",
+                "host",
+                "port",
+                "status",
+                "versions",
+                "active_tasks",
+                "last_seen"
+            ]
+
+            available_columns = [
+                col for col in preferred_columns
+                if col in node_table.columns
+            ]
 
             st.dataframe(
-                replication,
+                node_table[available_columns],
                 use_container_width=True,
                 hide_index=True
             )
 
-        except Exception as error:
+        else:
 
-            show_error(
-                "Gagal membaca status replikasi.",
-                str(error)
+            show_empty_state(
+                "Belum ada worker yang terdaftar pada Coordinator."
             )
 
-    else:
+        st.divider()
 
-        show_empty_state(
-            "Status database replication belum tersedia. "
-            "Menunggu integrasi modul distributed system."
+        # ==========================================
+        # DATASET VERSION
+        # ==========================================
+
+        st.subheader("Dataset Version pada Coordinator")
+
+        if versions:
+
+            version_table = pd.DataFrame(versions)
+
+            st.dataframe(
+                version_table,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        else:
+
+            show_empty_state(
+                "Belum ada versi dataset yang terdaftar."
+            )
+
+        st.divider()
+
+        # ==========================================
+        # DATABASE REPLICATION
+        # ==========================================
+
+        st.subheader("Database Replication")
+
+        if replication:
+
+            replication_table = pd.DataFrame(replication)
+
+            st.dataframe(
+                replication_table,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            if "status" in replication_table.columns:
+
+                successful = replication_table[
+                    replication_table["status"] == "SYNCED"
+                ]
+
+                failed = replication_table[
+                    replication_table["status"] == "FAILED"
+                ]
+
+                col1, col2 = st.columns(2)
+
+                col1.metric(
+                    "Replikasi Berhasil",
+                    len(successful)
+                )
+
+                col2.metric(
+                    "Replikasi Gagal",
+                    len(failed)
+                )
+
+        else:
+
+            show_empty_state(
+                "Belum ada catatan aktivitas replikasi."
+            )
+
+        st.divider()
+
+        # ==========================================
+        # INFORMASI MONITORING
+        # ==========================================
+
+        st.subheader("Informasi Monitoring")
+
+        st.markdown(
+            """
+            - Status worker diperoleh dari heartbeat Coordinator.
+            - Worker dinyatakan offline apabila heartbeat melewati
+              batas waktu yang ditentukan backend.
+            - Dataset version menunjukkan versi snapshot yang
+              tersimpan pada Coordinator.
+            - Database replication menampilkan catatan sinkronisasi
+              snapshot antar-node.
+            """
+        )
+
+        st.caption(
+            "Sumber informasi: GET_STATUS melalui distributed.client.Client."
+        )
+
+    except Exception as error:
+
+        st.error(
+            "Coordinator belum dapat dihubungi."
+        )
+
+        st.warning(
+            "Pastikan Coordinator sudah dijalankan "
+            "dan dapat diakses melalui TCP."
+        )
+
+        with st.expander("Detail kesalahan koneksi"):
+            st.code(str(error))
+
+        st.info(
+            "Dashboard tetap dapat dibuka, tetapi informasi "
+            "worker dan replikasi belum tersedia."
         )
 
 
