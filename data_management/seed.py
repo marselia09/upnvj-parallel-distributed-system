@@ -1,8 +1,8 @@
 """Katalog akademik reproducible dan pengisian database (kontrak v1).
 
 Seluruh nama, NIM, dan nilai adalah SINTETIS. Daftar program studi mengacu pada
-informasi publik UPNVJ: verifikasi ke situs resmi FIK UPNVJ, ubah PROGRAM_STUDI
-bila perlu, lalu catat URL dan tanggal akses di laporan.
+informasi publik UPNVJ (lihat komentar PROGRAM_STUDI); catat URL dan tanggal
+akses di laporan.
 """
 import sqlite3
 from pathlib import Path
@@ -14,7 +14,7 @@ SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 class ProgramStudi(NamedTuple):
     kode: int    # 2 digit pada NIM sintetis
     nama: str
-    bobot: int   # proporsi mahasiswa; 225:175:100 -> 500 mahasiswa = 225/175/100
+    bobot: int   # proporsi mahasiswa; 50:200:150:100 -> 500 mahasiswa = 50/200/150/100
 
 
 class MataKuliah(NamedTuple):
@@ -23,10 +23,16 @@ class MataKuliah(NamedTuple):
     sks: int
 
 
+# Sumber: menu "Program Studi" situs resmi FIK UPNVJ (new-fik.upnvj.ac.id) memuat
+# D-3 Sistem Informasi, S-1 Informatika, S-1 Sistem Informasi, S-1 Sistem Informasi
+# (RPL), S-1 Data Sains, dan S-2 Sistem Informasi. Dataset simulasi memakai empat
+# program reguler D-3/S-1; jalur RPL dan jenjang S-2 tidak dimasukkan. Bobot
+# proporsi hanyalah asumsi simulasi (bukan jumlah mahasiswa sebenarnya).
 PROGRAM_STUDI = (
-    ProgramStudi(1, "Informatika (S1)", 225),
-    ProgramStudi(2, "Sistem Informasi (S1)", 175),
-    ProgramStudi(3, "Sistem Informasi (D3)", 100),
+    ProgramStudi(1, "D-3 Sistem Informasi", 50),
+    ProgramStudi(2, "S-1 Informatika", 200),
+    ProgramStudi(3, "S-1 Sistem Informasi", 150),
+    ProgramStudi(4, "S-1 Data Sains", 100),
 )
 
 # Lima mata kuliah SIMULASI; kode "SIM..." menandakan bukan kode kurikulum asli.
